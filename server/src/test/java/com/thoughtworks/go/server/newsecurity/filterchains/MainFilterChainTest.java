@@ -60,10 +60,23 @@ class MainFilterChainTest {
         assertThat(chain.getRequest()).isNull();
     }
 
+    @ParameterizedTest
+    @ValueSource(strings = {"/isolated", "/isolated/token", "/isolated/token/api/version", "/isolated/files/up42/1/stage/1/job/index.html"})
+    void shouldDenyAnythingOtherThanIsolatedArtifacts(String path) throws Exception {
+        filterChain.doFilter(request("GET", path), response, chain);
+
+        assertThat(response.getStatus()).isEqualTo(403);
+        assertThat(chain.getRequest()).isNull();
+    }
+
     private static MockHttpServletRequest request(String method) {
-        MockHttpServletRequest request = new MockHttpServletRequest(method, "/go/isolated/token/files/up42/1/stage/1/job/index.html");
+        return request(method, "/isolated/token/files/up42/1/stage/1/job/index.html");
+    }
+
+    private static MockHttpServletRequest request(String method, String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest(method, "/go" + path);
         request.setContextPath("/go");
-        request.setServletPath("/isolated/token/files/up42/1/stage/1/job/index.html");
+        request.setServletPath(path);
         request.addHeader("Origin", "null");
         return request;
     }

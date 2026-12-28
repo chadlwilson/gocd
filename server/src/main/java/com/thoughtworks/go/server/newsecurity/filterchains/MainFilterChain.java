@@ -52,7 +52,7 @@ public class MainFilterChain extends FilterChainProxy {
 
         super(FilterChainBuilder.newInstance()
                 .addFilterChain(HttpMethod.GET, ArtifactIsolation.ISOLATED_PATH_PATTERN, backupFilter, allowReadingFromAnyOrigin(), artifactAccessTokenFilter)
-                .addFilterChain(ArtifactIsolation.ISOLATED_PATH_PATTERN, allowReadingFromAnyOrigin(), new DenyAllAccessFilter())
+                .addFilterChain("/isolated/**", allowReadingFromAnyOrigin(), new DenyAllAccessFilter())
                 .addFilterChain("/**",
                         backupFilter,
                         modeAwareFilter,

@@ -60,7 +60,7 @@
   document.currentScript.remove();
 })();
 
-// GoCD cannot see the height of isolated pages within job tabs, so tell it. See old_application.js.
+// GoCD cannot see the height of isolated pages within job tabs, so tell it. See _customized.ftlh.
 (function () {
   if (window.parent === window) {
     return;

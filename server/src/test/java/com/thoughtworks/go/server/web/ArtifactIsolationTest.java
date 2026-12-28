@@ -72,7 +72,7 @@ class ArtifactIsolationTest {
     @ParameterizedTest
     @ValueSource(strings = {"text/html", "text/html;charset=utf-8", "application/xhtml+xml", "image/svg+xml", "application/xml"})
     void shouldRedirectBrowsersToPathWithToken(String mimeType) throws Exception {
-        assertThat(isolation.isolate(request, response, job, MediaType.valueOf(mimeType))).isEqualTo(REDIRECTED);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf(mimeType))).isEqualTo(ALREADY_RESPONDED);
         assertThat(response.getRedirectedUrl()).matches("/go/isolated/[0-9a-f]{32}/files/up42/1/stage/1/job/a%20b/index\\.html\\?x=y");
 
         String token = response.getRedirectedUrl().split("/")[3];
@@ -83,12 +83,22 @@ class ArtifactIsolationTest {
     }
 
     @Test
-    void shouldServeSandboxedContentOnceTokenIsUsed() throws Exception {
+    void shouldServeSandboxedContentOnceTokenIsUsedEvenIfSinceDisabled() throws Exception {
+        when(systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)).thenReturn(false);
         SessionUtils.setCurrentUser(SessionUtils.getCurrentUser().restrictedTo(new JobArtifactsAuthority(job)));
 
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/html"))).isEqualTo(SEND_ISOLATED_PAGE);
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf("image/svg+xml"))).isEqualTo(SEND_UNCHANGED);
         assertSandboxed();
+    }
+
+    @Test
+    void shouldNotServeArtifactsOfOtherJobsWhenTokenIsUsed() throws Exception {
+        SessionUtils.setCurrentUser(SessionUtils.getCurrentUser().restrictedTo(new JobArtifactsAuthority(job)));
+        JobIdentifier otherJob = new JobIdentifier("up42", 1, "1", "stage", "1", "job2");
+
+        assertThat(isolation.isolate(request, response, otherJob, MediaType.valueOf("text/plain"))).isEqualTo(ALREADY_RESPONDED);
+        assertThat(response.getStatus()).isEqualTo(403);
     }
 
     @Test
@@ -106,11 +116,12 @@ class ArtifactIsolationTest {
     }
 
     @Test
-    void shouldNotIsolateForAgents() throws Exception {
+    void shouldServeSandboxedContentWithoutRedirectToAgents() throws Exception {
+        request.removeHeader("Accept");
         SessionUtils.setCurrentUser(GoUserPrincipal.forAgent("uuid"));
 
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/html"))).isEqualTo(SEND_UNCHANGED);
-        assertThat(response.getHeader("Content-Security-Policy")).isNull();
+        assertSandboxed();
     }
 
     @Test

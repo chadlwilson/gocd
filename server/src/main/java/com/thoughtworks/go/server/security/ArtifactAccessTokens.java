@@ -15,7 +15,6 @@
  */
 package com.thoughtworks.go.server.security;
 
-import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import com.github.benmanes.caffeine.cache.Ticker;
 import com.thoughtworks.go.domain.JobIdentifier;
@@ -27,6 +26,7 @@ import org.springframework.stereotype.Component;
 
 import java.time.Duration;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentMap;
 
 /**
  * Short-lived tokens allowing isolated (sandboxed) HTML artifacts, which browsers do not send session cookies for,
@@ -34,8 +34,8 @@ import java.util.Optional;
  */
 @Component
 public class ArtifactAccessTokens {
-    private final Cache<String, GoUserPrincipal> tokenToUser;
-    private final Cache<GoUserPrincipal, String> userToToken;
+    private final ConcurrentMap<String, GoUserPrincipal> tokenToUser;
+    private final ConcurrentMap<GoUserPrincipal, String> userToToken;
 
     @Autowired
     public ArtifactAccessTokens(SystemEnvironment systemEnvironment) {
@@ -44,8 +44,8 @@ public class ArtifactAccessTokens {
 
     ArtifactAccessTokens(Duration expiry, Ticker ticker) {
         Caffeine<Object, Object> cacheBuilder = Caffeine.newBuilder().ticker(ticker).expireAfterWrite(expiry).maximumSize(10_000);
-        tokenToUser = cacheBuilder.build();
-        userToToken = cacheBuilder.build();
+        tokenToUser = cacheBuilder.<String, GoUserPrincipal>build().asMap();
+        userToToken = cacheBuilder.<GoUserPrincipal, String>build().asMap();
     }
 
     /**
@@ -53,12 +53,12 @@ public class ArtifactAccessTokens {
      */
     public String issue(GoUserPrincipal user, JobIdentifier job) {
         GoUserPrincipal restrictedUser = user.restrictedTo(new JobArtifactsAuthority(job));
-        String token = userToToken.asMap().compute(restrictedUser, (u, existing) -> existing == null ? CryptoUtils.secureRandomHex(16) : existing);
+        String token = userToToken.compute(restrictedUser, (u, existing) -> existing == null ? CryptoUtils.secureRandomHex(16) : existing);
         tokenToUser.put(token, restrictedUser);
         return token;
     }
 
     public Optional<GoUserPrincipal> findUser(String token) {
-        return Optional.ofNullable(tokenToUser.getIfPresent(token));
+        return Optional.ofNullable(tokenToUser.get(token));
     }
 }
