@@ -16,13 +16,12 @@
 package com.thoughtworks.go.server.newsecurity.filters;
 
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
-import com.thoughtworks.go.server.security.ArtifactAccessTokens;
+import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.UserService;
 import com.thoughtworks.go.server.web.ArtifactIsolation;
 import com.thoughtworks.go.util.UriEncodingUtil;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -40,22 +39,23 @@ import java.util.Optional;
  * Never creates or alters sessions, as that would allow a token to be exchanged for the user's full access.
  */
 @Component
-public class ArtifactAccessTokenFilter extends OncePerRequestFilter {
-    private static final AntPathRequestMatcher ISOLATED_ARTIFACTS = new AntPathRequestMatcher(ArtifactIsolation.ISOLATED_PATH_PATTERN);
+public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
+    private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 
-    private final ArtifactAccessTokens tokens;
+    private final IsolatedArtifactTokens tokens;
     private final UserService userService;
 
     @Autowired
-    public ArtifactAccessTokenFilter(ArtifactAccessTokens tokens, UserService userService) {
+    public IsolatedArtifactTokenFilter(IsolatedArtifactTokens tokens, UserService userService) {
         this.tokens = tokens;
         this.userService = userService;
     }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
-        String token = ISOLATED_ARTIFACTS.extractUriTemplateVariables(request).get("token");
-        String artifactPath = new AntPathMatcher().extractPathWithinPattern(ArtifactIsolation.ISOLATED_PATH_PATTERN, UrlPathHelper.defaultInstance.getPathWithinApplication(request));
+        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
+        String token = PATH_MATCHER.extractUriTemplateVariables(ArtifactIsolation.ISOLATED_PATH_PATTERN, path).get("token");
+        String artifactPath = PATH_MATCHER.extractPathWithinPattern(ArtifactIsolation.ISOLATED_PATH_PATTERN, path);
 
         Optional<GoUserPrincipal> user = tokens.findUser(token).filter(this::isEnabled);
         if (user.isEmpty()) {

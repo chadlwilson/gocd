@@ -15,21 +15,15 @@
  */
 package com.thoughtworks.go.server.newsecurity.filterchains;
 
-import com.thoughtworks.go.server.newsecurity.filters.ArtifactAccessTokenFilter;
-import com.thoughtworks.go.server.newsecurity.filters.DenyAllAccessFilter;
 import com.thoughtworks.go.server.newsecurity.filters.ModeAwareFilter;
 import com.thoughtworks.go.server.newsecurity.handlers.RequestRejectedExceptionHandler;
-import com.thoughtworks.go.server.web.ArtifactIsolation;
 import com.thoughtworks.go.server.web.BackupFilter;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.web.FilterChainProxy;
 import org.springframework.security.web.firewall.RequestRejectedException;
 import org.springframework.stereotype.Component;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
-import org.springframework.web.cors.CorsConfiguration;
-import org.springframework.web.filter.CorsFilter;
 
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
@@ -44,31 +38,19 @@ public class MainFilterChain extends FilterChainProxy {
     private static final RequestRejectedExceptionHandler REQUEST_REJECTED_EXCEPTION_HANDLER = new RequestRejectedExceptionHandler();
 
     @Autowired
-    public MainFilterChain(BackupFilter backupFilter,
+    public MainFilterChain(IsolatedArtifactsFilterChain isolatedArtifactsFilterChain,
+                           BackupFilter backupFilter,
                            ModeAwareFilter modeAwareFilter,
-                           DefaultSessionBasedFilterChain defaultSessionBasedFilterChain,
-                           ArtifactAccessTokenFilter artifactAccessTokenFilter
+                           DefaultSessionBasedFilterChain defaultSessionBasedFilterChain
                            ) {
 
         super(FilterChainBuilder.newInstance()
-                .addFilterChain(HttpMethod.GET, ArtifactIsolation.ISOLATED_PATH_PATTERN, backupFilter, allowReadingFromAnyOrigin(), artifactAccessTokenFilter)
-                .addFilterChain("/isolated/**", allowReadingFromAnyOrigin(), new DenyAllAccessFilter())
+                .addFilterChain("/isolated/**", isolatedArtifactsFilterChain)
                 .addFilterChain("/**",
                         backupFilter,
                         modeAwareFilter,
                         defaultSessionBasedFilterChain)
                 .build());
-    }
-
-    /**
-     * Isolated pages are never the same origin as anything else, including the frames, scripts and data of their own report
-     */
-    private static CorsFilter allowReadingFromAnyOrigin() {
-        CorsConfiguration config = new CorsConfiguration();
-        config.addAllowedOrigin(CorsConfiguration.ALL);
-        config.addAllowedHeader(CorsConfiguration.ALL);
-        config.addAllowedMethod(HttpMethod.GET);
-        return new CorsFilter(request -> config);
     }
 
     @Override

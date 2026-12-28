@@ -20,6 +20,7 @@ import com.thoughtworks.go.server.caching.ZipArtifactCache;
 import com.thoughtworks.go.server.controller.actions.TextAction;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.SessionAuthority;
+import com.thoughtworks.go.server.security.JobArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.ArtifactsService;
 import com.thoughtworks.go.server.service.ConsoleActivityMonitor;
@@ -123,6 +124,23 @@ public class ArtifactsControllerTest {
         ResponseCodeView view = (ResponseCodeView) modelAndView.getView();
         assertThat(view.getStatusCode()).isEqualTo(HTTP_INTERNAL_ERROR);
         assertThat(view.getContent()).isEqualTo("Error saving checksum file for the artifact at path 'some-path'");
+    }
+
+    @Test
+    void shouldOnlyAllowIsolatedArtifactsToReadFromTheirOwnJob() throws Exception {
+        JobIdentifier ownJob = new JobIdentifier("pipeline", 10, "10", "stage", "2", "build");
+        JobIdentifier otherJob = new JobIdentifier("pipeline", 11, "11", "stage", "2", "build");
+        when(restfulService.findJob("pipeline", "10", "stage", "2", "build")).thenReturn(ownJob);
+        when(restfulService.findJob("pipeline", "11", "stage", "2", "build")).thenReturn(otherJob);
+        SessionUtils.setCurrentUser(new GoUserPrincipal("bob", "Bob", new JobArtifactsAuthority(ownJob)));
+
+        try {
+            assertThat(artifactsController.consoleOutput("pipeline", "10", "stage", "build", "2", 0L).getView()).isInstanceOf(ConsoleOutView.class);
+            assertThat(((ResponseCodeView) artifactsController.consoleOutput("pipeline", "11", "stage", "build", "2", 0L).getView()).getStatusCode()).isEqualTo(HTTP_FORBIDDEN);
+            assertThat(((ResponseCodeView) artifactsController.getArtifactAsJson("pipeline", "11", "stage", "2", "build", "", null).getView()).getStatusCode()).isEqualTo(HTTP_FORBIDDEN);
+        } finally {
+            SessionUtils.unsetCurrentUser();
+        }
     }
 
     private static MockMultipartHttpServletRequest newMultiPartRequest() {

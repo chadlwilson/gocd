@@ -24,11 +24,11 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-class ArtifactAccessTokensTest {
+class IsolatedArtifactTokensTest {
     private static final Duration EXPIRY = Duration.ofMinutes(10);
 
     private final AtomicLong nanos = new AtomicLong();
-    private final ArtifactAccessTokens tokens = new ArtifactAccessTokens(EXPIRY, nanos::get);
+    private final IsolatedArtifactTokens tokens = new IsolatedArtifactTokens(EXPIRY, nanos::get);
     private final GoUserPrincipal bob = new GoUserPrincipal("bob", "Bob", SessionAuthority.ROLE_USER);
 
     @Test

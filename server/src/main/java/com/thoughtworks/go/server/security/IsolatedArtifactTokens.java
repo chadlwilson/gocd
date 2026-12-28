@@ -33,16 +33,16 @@ import java.util.concurrent.ConcurrentMap;
  * to load other artifacts of the same job on behalf of the user who opened them.
  */
 @Component
-public class ArtifactAccessTokens {
+public class IsolatedArtifactTokens {
     private final ConcurrentMap<String, GoUserPrincipal> tokenToUser;
     private final ConcurrentMap<GoUserPrincipal, String> userToToken;
 
     @Autowired
-    public ArtifactAccessTokens(SystemEnvironment systemEnvironment) {
-        this(Duration.ofMillis(systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ACCESS_TOKEN_EXPIRY_IN_MILLIS)), Ticker.systemTicker());
+    public IsolatedArtifactTokens(SystemEnvironment systemEnvironment) {
+        this(Duration.ofMillis(systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_TOKEN_EXPIRY_IN_MILLIS)), Ticker.systemTicker());
     }
 
-    ArtifactAccessTokens(Duration expiry, Ticker ticker) {
+    IsolatedArtifactTokens(Duration expiry, Ticker ticker) {
         Caffeine<Object, Object> cacheBuilder = Caffeine.newBuilder().ticker(ticker).expireAfterWrite(expiry).maximumSize(10_000);
         tokenToUser = cacheBuilder.<String, GoUserPrincipal>build().asMap();
         userToToken = cacheBuilder.<GoUserPrincipal, String>build().asMap();

@@ -17,7 +17,7 @@ package com.thoughtworks.go.server.web;
 
 import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
-import com.thoughtworks.go.server.security.ArtifactAccessTokens;
+import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.util.SystemEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -76,27 +76,22 @@ public class ArtifactIsolation {
         MediaType.valueOf("image/svg+xml")
     );
 
-    private final ArtifactAccessTokens tokens;
+    private final IsolatedArtifactTokens tokens;
     private final SystemEnvironment systemEnvironment;
 
     @Autowired
-    public ArtifactIsolation(ArtifactAccessTokens tokens, SystemEnvironment systemEnvironment) {
+    public ArtifactIsolation(IsolatedArtifactTokens tokens, SystemEnvironment systemEnvironment) {
         this.tokens = tokens;
         this.systemEnvironment = systemEnvironment;
     }
 
     enum Result {
-        SEND_UNCHANGED, SEND_ISOLATED_PAGE, ALREADY_RESPONDED
+        SEND_UNCHANGED, SEND_ISOLATED_PAGE, REDIRECTED
     }
 
     Result isolate(HttpServletRequest request, HttpServletResponse response, JobIdentifier job, MediaType type) throws IOException {
         GoUserPrincipal user = SessionUtils.getCurrentUser();
-        if (user.isRestrictedToJobArtifacts()) {
-            if (!user.canViewArtifact(job.artifactLocatorUrlSafe(request.getParameter("filePath")))) {
-                response.sendError(HttpServletResponse.SC_FORBIDDEN);
-                return Result.ALREADY_RESPONDED;
-            }
-        } else if (!systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)) {
+        if (!user.isRestrictedToJobArtifacts() && !systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)) {
             return Result.SEND_UNCHANGED;
         }
 
@@ -110,7 +105,7 @@ public class ArtifactIsolation {
 
         if (OPENED_IN_BROWSER.matches(request) && TYPES_WHICH_CAN_LOAD_OTHER_ARTIFACTS.stream().anyMatch(t -> t.includes(type))) {
             response.sendRedirect(isolatedLocation(request, job, tokens.issue(user, job)));
-            return Result.ALREADY_RESPONDED;
+            return Result.REDIRECTED;
         }
         return Result.SEND_UNCHANGED;
     }

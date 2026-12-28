@@ -1079,7 +1079,7 @@
   <rule>
     <name>Isolated artifacts</name>
     <note>
-      Token is validated by ArtifactAccessTokenFilter
+      Token is validated by IsolatedArtifactTokenFilter
     </note>
     <from casesensitive="true">^/isolated/[^/]+/files/(.*)</from>
     <to last="false">/files/$1</to>

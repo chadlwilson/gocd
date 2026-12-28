@@ -253,6 +253,9 @@ public class ArtifactsController {
 
         try {
             JobIdentifier identifier = restfulService.findJob(pipelineName, pipelineCounter, stageName, stageCounter, buildName);
+            if (!SessionUtils.getCurrentUser().canViewArtifactsOf(identifier)) {
+                return jobNotAccessible();
+            }
             if (jobInstanceService.isJobCompleted(identifier) && !consoleService.doesLogExist(identifier)) {
                 return logsNotFound(identifier);
             }
@@ -271,6 +274,10 @@ public class ArtifactsController {
     private static ModelAndView jobNotAllocatedToAgent(JobIdentifier jobIdentifier) {
         LOGGER.warn("[Artifacts Upload] Rejected write by an agent to job [{}] that is not allocated to it", jobIdentifier);
         return ResponseCodeView.create(HTTP_FORBIDDEN, "Job is not allocated to this agent.");
+    }
+
+    private static ModelAndView jobNotAccessible() {
+        return ResponseCodeView.create(HTTP_FORBIDDEN, "Artifacts of this job cannot be accessed from another job's artifacts.");
     }
 
     @ErrorHandler
@@ -296,6 +303,10 @@ public class ArtifactsController {
             translatedId = restfulService.findJob(pipelineName, counterOrLabel, stageName, stageCounter, buildName);
         } catch (Exception e) {
             return buildNotFound(pipelineName, counterOrLabel, stageName, stageCounter, buildName);
+        }
+
+        if (!SessionUtils.getCurrentUser().canViewArtifactsOf(translatedId)) {
+            return jobNotAccessible();
         }
 
         if (filePath.contains("..")) {

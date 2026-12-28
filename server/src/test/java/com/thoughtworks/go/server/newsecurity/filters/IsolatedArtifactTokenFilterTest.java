@@ -18,7 +18,7 @@ package com.thoughtworks.go.server.newsecurity.filters;
 import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.domain.User;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
-import com.thoughtworks.go.server.security.ArtifactAccessTokens;
+import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
 import com.thoughtworks.go.server.security.SessionAuthority;
 import com.thoughtworks.go.server.security.JobArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
@@ -37,11 +37,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
-class ArtifactAccessTokenFilterTest {
+class IsolatedArtifactTokenFilterTest {
     private final User bob = new User("bob");
     private final UserService userService = mock(UserService.class);
-    private final ArtifactAccessTokens tokens = new ArtifactAccessTokens(new SystemEnvironment());
-    private final ArtifactAccessTokenFilter filter = new ArtifactAccessTokenFilter(tokens, userService);
+    private final IsolatedArtifactTokens tokens = new IsolatedArtifactTokens(new SystemEnvironment());
+    private final IsolatedArtifactTokenFilter filter = new IsolatedArtifactTokenFilter(tokens, userService);
     private final MockHttpServletResponse response = new MockHttpServletResponse();
     private final FilterChain chain = mock(FilterChain.class);
 

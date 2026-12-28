@@ -15,6 +15,7 @@
  */
 package com.thoughtworks.go.server.security.userdetail;
 
+import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.domain.Username;
 import com.thoughtworks.go.server.security.SessionAuthority;
 import com.thoughtworks.go.server.security.JobArtifactsAuthority;
@@ -77,6 +78,10 @@ public class GoUserPrincipal {
 
     public boolean isRestrictedToJobArtifacts() {
         return authorities.stream().anyMatch(JobArtifactsAuthority.class::isInstance);
+    }
+
+    public boolean canViewArtifactsOf(JobIdentifier job) {
+        return !isRestrictedToJobArtifacts() || authorities.contains(new JobArtifactsAuthority(job));
     }
 
     public boolean canViewArtifact(String artifactPath) {

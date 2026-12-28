@@ -17,7 +17,7 @@ package com.thoughtworks.go.server.web;
 
 import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
-import com.thoughtworks.go.server.security.ArtifactAccessTokens;
+import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
 import com.thoughtworks.go.server.security.SessionAuthority;
 import com.thoughtworks.go.server.security.JobArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
@@ -40,7 +40,7 @@ import static org.mockito.Mockito.when;
 
 class ArtifactIsolationTest {
     private final JobIdentifier job = new JobIdentifier("up42", 1, "1", "stage", "1", "job");
-    private final ArtifactAccessTokens tokens = new ArtifactAccessTokens(new SystemEnvironment());
+    private final IsolatedArtifactTokens tokens = new IsolatedArtifactTokens(new SystemEnvironment());
     private final SystemEnvironment systemEnvironment = mock(SystemEnvironment.class);
     private final ArtifactIsolation isolation = new ArtifactIsolation(tokens, systemEnvironment);
     private final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/go/spring-internal/artifact/GET/");
@@ -72,7 +72,7 @@ class ArtifactIsolationTest {
     @ParameterizedTest
     @ValueSource(strings = {"text/html", "text/html;charset=utf-8", "application/xhtml+xml", "image/svg+xml", "application/xml"})
     void shouldRedirectBrowsersToPathWithToken(String mimeType) throws Exception {
-        assertThat(isolation.isolate(request, response, job, MediaType.valueOf(mimeType))).isEqualTo(ALREADY_RESPONDED);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf(mimeType))).isEqualTo(REDIRECTED);
         assertThat(response.getRedirectedUrl()).matches("/go/isolated/[0-9a-f]{32}/files/up42/1/stage/1/job/a%20b/index\\.html\\?x=y");
 
         String token = response.getRedirectedUrl().split("/")[3];
@@ -90,15 +90,6 @@ class ArtifactIsolationTest {
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/html"))).isEqualTo(SEND_ISOLATED_PAGE);
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf("image/svg+xml"))).isEqualTo(SEND_UNCHANGED);
         assertSandboxed();
-    }
-
-    @Test
-    void shouldNotServeArtifactsOfOtherJobsWhenTokenIsUsed() throws Exception {
-        SessionUtils.setCurrentUser(SessionUtils.getCurrentUser().restrictedTo(new JobArtifactsAuthority(job)));
-        JobIdentifier otherJob = new JobIdentifier("up42", 1, "1", "stage", "1", "job2");
-
-        assertThat(isolation.isolate(request, response, otherJob, MediaType.valueOf("text/plain"))).isEqualTo(ALREADY_RESPONDED);
-        assertThat(response.getStatus()).isEqualTo(403);
     }
 
     @Test
