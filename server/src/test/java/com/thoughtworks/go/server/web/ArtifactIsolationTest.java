@@ -106,12 +106,6 @@ class ArtifactIsolationTest {
     }
 
     @Test
-    void shouldNotIsolatePdfs() throws Exception {
-        assertThat(isolation.isolate(request, response, job, MediaType.valueOf("application/pdf"))).isEqualTo(SEND_UNCHANGED);
-        assertThat(response.getHeader("Content-Security-Policy")).isNull();
-    }
-
-    @Test
     void shouldNotIsolateForAgents() throws Exception {
         SessionUtils.setCurrentUser(GoUserPrincipal.forAgent("uuid"));
 

@@ -91,13 +91,7 @@ public class ArtifactIsolation {
 
     Result isolate(HttpServletRequest request, HttpServletResponse response, JobIdentifier job, MediaType type) throws IOException {
         GoUserPrincipal user = SessionUtils.getCurrentUser();
-        if (user.isRestrictedToJobArtifacts()) {
-            // Frames within isolated pages are never the same origin as their parent, and frame-ancestors cannot allow only those
-            response.setHeader("X-Frame-Options", null);
-        }
-
-        // Browsers refuse to show sandboxed PDFs, and already isolate them within their viewers
-        if (user.isAgent() || MediaType.APPLICATION_PDF.includes(type) || !systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)) {
+        if (user.isAgent() || !systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)) {
             return Result.SEND_UNCHANGED;
         }
 
