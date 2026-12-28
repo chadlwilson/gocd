@@ -17,7 +17,6 @@ package com.thoughtworks.go.server.web;
 
 import com.thoughtworks.go.server.domain.Username;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
-import com.thoughtworks.go.server.security.ArtifactAccessTokens;
 import com.thoughtworks.go.server.service.SecurityService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -41,11 +40,6 @@ public class SpringRoutePipelineAuthorizationInterceptor implements HandlerInter
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
-        if (ArtifactAccessTokens.grantFor(request).filter(grant -> !grant.allows(request)).isPresent()) {
-            response.sendError(HTTP_FORBIDDEN);
-            return false;
-        }
-
         if (SessionUtils.getCurrentUser().isAgent()) {
             return true;
         }

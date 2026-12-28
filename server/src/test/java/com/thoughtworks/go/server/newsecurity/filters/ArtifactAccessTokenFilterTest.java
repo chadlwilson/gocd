@@ -20,6 +20,7 @@ import com.thoughtworks.go.domain.User;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.ArtifactAccessTokens;
 import com.thoughtworks.go.server.security.SessionAuthority;
+import com.thoughtworks.go.server.security.JobArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.UserService;
 import com.thoughtworks.go.util.SystemEnvironment;
@@ -41,14 +42,7 @@ class ArtifactAccessTokenFilterTest {
     private final UserService userService = mock(UserService.class);
     private final ArtifactAccessTokens tokens = new ArtifactAccessTokens(new SystemEnvironment());
     private final ArtifactAccessTokenFilter filter = new ArtifactAccessTokenFilter(tokens, userService);
-    private final MockHttpServletResponse response = new MockHttpServletResponse() {
-        @Override
-        public void setHeader(String name, String value) {
-            if (value != null) { // null removes headers in Jetty
-                super.setHeader(name, value);
-            }
-        }
-    };
+    private final MockHttpServletResponse response = new MockHttpServletResponse();
     private final FilterChain chain = mock(FilterChain.class);
 
     @BeforeEach
@@ -58,10 +52,10 @@ class ArtifactAccessTokenFilterTest {
 
     @Test
     void shouldActAsUserOnlyForTheRequestWithoutCreatingSession() throws Exception {
-        MockHttpServletRequest request = request("GET", validToken());
+        MockHttpServletRequest request = request(validToken());
         doAnswer(invocation -> {
             assertThat(SessionUtils.getCurrentUser().getUsername()).isEqualTo("bob");
-            assertThat(ArtifactAccessTokens.grantFor(request)).isPresent();
+            assertThat(SessionUtils.getCurrentUser().getAuthorities()).containsExactly(new JobArtifactsAuthority("up42/1/stage/1/job"));
             return null;
         }).when(chain).doFilter(any(), any());
 
@@ -70,31 +64,20 @@ class ArtifactAccessTokenFilterTest {
         verify(chain).doFilter(request, response);
         assertThat(SessionUtils.getCurrentUser().getUsername()).isEqualTo("anonymous");
         assertThat(request.getSession(false)).isNull();
-        assertThat(response.getHeader("Access-Control-Allow-Origin")).isEqualTo("*");
-    }
-
-    @Test
-    void shouldAllowRequestsWithCustomHeadersFromSandboxedArtifacts() throws Exception {
-        filter.doFilter(request("OPTIONS", validToken()), response, chain);
-
-        assertThat(response.getStatus()).isEqualTo(204);
-        assertThat(response.getHeader("Access-Control-Allow-Origin")).isEqualTo("*");
-        assertThat(response.getHeader("Access-Control-Allow-Headers")).isEqualTo("*");
-        verifyNoInteractions(chain);
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"POST", "PUT", "DELETE"})
-    void shouldOnlyAllowReading(String method) throws Exception {
-        filter.doFilter(request(method, validToken()), response, chain);
+    @ValueSource(strings = {"/files/up42/2/stage/1/job/index.html", "/files/up42/1/stage/1/job2/index.html", "/files/up42/latest/stage/1/job/index.html", "/files/up42/1/stage/1/job"})
+    void shouldDenyArtifactsOfOtherJobs(String path) throws Exception {
+        filter.doFilter(request(validToken(), path), response, chain);
 
-        assertThat(response.getStatus()).isEqualTo(405);
+        assertThat(response.getStatus()).isEqualTo(403);
         verifyNoInteractions(chain);
     }
 
     @Test
     void shouldDenyInvalidTokens() throws Exception {
-        filter.doFilter(request("GET", "invalid"), response, chain);
+        filter.doFilter(request("invalid"), response, chain);
 
         assertThat(response.getStatus()).isEqualTo(403);
         verifyNoInteractions(chain);
@@ -105,7 +88,7 @@ class ArtifactAccessTokenFilterTest {
         String token = validToken();
         bob.disable();
 
-        filter.doFilter(request("GET", token), response, chain);
+        filter.doFilter(request(token), response, chain);
 
         assertThat(response.getStatus()).isEqualTo(403);
         verifyNoInteractions(chain);
@@ -113,22 +96,13 @@ class ArtifactAccessTokenFilterTest {
 
     @Test
     void shouldRedirectBrowsersWithInvalidTokensToAuthenticateAgain() throws Exception {
-        MockHttpServletRequest request = request("GET", "invalid");
+        MockHttpServletRequest request = request("invalid");
         request.addHeader("Accept", "text/html");
         request.setQueryString("x=y");
 
         filter.doFilter(request, response, chain);
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/go/files/up42/1/stage/1/job/index.html?x=y");
-        verifyNoInteractions(chain);
-    }
-
-    @ParameterizedTest
-    @ValueSource(strings = {"", "/", "/files", "/files/", "/api/admin/config.xml", "/isolated/files/up42/1/stage/1/job/index.html"})
-    void shouldOnlyAllowArtifacts(String path) throws Exception {
-        filter.doFilter(request("GET", validToken(), path), response, chain);
-
-        assertThat(response.getStatus()).isEqualTo(404);
+        assertThat(response.getRedirectedUrl()).isEqualTo("/go/files/up42/1/stage/1/job/a%20b/index.html?x=y");
         verifyNoInteractions(chain);
     }
 
@@ -136,13 +110,14 @@ class ArtifactAccessTokenFilterTest {
         return tokens.issue(new GoUserPrincipal("bob", "Bob", SessionAuthority.ROLE_USER), new JobIdentifier("up42", 1, "1", "stage", "1", "job"));
     }
 
-    private static MockHttpServletRequest request(String method, String token) {
-        return request(method, token, "/files/up42/1/stage/1/job/index.html");
+    private static MockHttpServletRequest request(String token) {
+        return request(token, "/files/up42/1/stage/1/job/a b/index.html");
     }
 
-    private static MockHttpServletRequest request(String method, String token, String path) {
-        MockHttpServletRequest request = new MockHttpServletRequest(method, "/go/isolated/" + token + path);
+    private static MockHttpServletRequest request(String token, String path) {
+        MockHttpServletRequest request = new MockHttpServletRequest("GET", "/go/isolated/" + token + path);
         request.setContextPath("/go");
+        request.setServletPath("/isolated/" + token + path);
         return request;
     }
 }

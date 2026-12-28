@@ -15,16 +15,18 @@
  */
 package com.thoughtworks.go.server.newsecurity.filters;
 
-import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.ArtifactAccessTokens;
-import com.thoughtworks.go.server.security.ArtifactAccessTokens.Grant;
+import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.UserService;
 import com.thoughtworks.go.server.web.ArtifactIsolation;
+import com.thoughtworks.go.util.UriEncodingUtil;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.http.HttpMethod;
+import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
 import org.springframework.stereotype.Component;
+import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
+import org.springframework.web.util.UrlPathHelper;
 
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
@@ -32,8 +34,6 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 /**
  * Authenticates requests for artifacts using a token within the path, so that it is retained by relative links.
@@ -41,8 +41,7 @@ import java.util.regex.Pattern;
  */
 @Component
 public class ArtifactAccessTokenFilter extends OncePerRequestFilter {
-    public static final String PATH_PATTERN = "/isolated/**";
-    private static final Pattern ARTIFACT_PATH = Pattern.compile("/isolated/(?<token>[^/]+)(?<path>/files/.+)");
+    private static final AntPathRequestMatcher ISOLATED_ARTIFACTS = new AntPathRequestMatcher(ArtifactIsolation.ISOLATED_PATH_PATTERN);
 
     private final ArtifactAccessTokens tokens;
     private final UserService userService;
@@ -53,53 +52,34 @@ public class ArtifactAccessTokenFilter extends OncePerRequestFilter {
         this.userService = userService;
     }
 
-    public static String pathWithToken(String contextPath, String token, JobIdentifier job, String artifactPath) {
-        return contextPath + "/isolated/" + token + "/files/" + job.buildLocatorUrlSafe() + "/" + artifactPath;
-    }
-
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
-        // Sandboxed artifacts have an opaque origin, so are not the same origin as their own frames, scripts or data
-        response.setHeader("Access-Control-Allow-Origin", "*");
-        if (HttpMethod.OPTIONS.matches(request.getMethod())) {
-            response.setHeader("Access-Control-Allow-Headers", "*");
-            response.setStatus(HttpServletResponse.SC_NO_CONTENT);
-            return;
-        }
+        String token = ISOLATED_ARTIFACTS.extractUriTemplateVariables(request).get("token");
+        String artifactPath = new AntPathMatcher().extractPathWithinPattern(ArtifactIsolation.ISOLATED_PATH_PATTERN, UrlPathHelper.defaultInstance.getPathWithinApplication(request));
 
-        if (!HttpMethod.GET.matches(request.getMethod())) {
-            response.sendError(HttpServletResponse.SC_METHOD_NOT_ALLOWED);
-            return;
-        }
-
-        Matcher artifactPath = ARTIFACT_PATH.matcher(request.getRequestURI().substring(request.getContextPath().length()));
-        if (!artifactPath.matches()) {
-            response.sendError(HttpServletResponse.SC_NOT_FOUND);
-            return;
-        }
-
-        Optional<Grant> grant = tokens.find(artifactPath.group("token"))
-            .filter(g -> userService.findUserByName(g.user().getUsername()).isEnabled());
-        if (grant.isEmpty()) {
-            handleInvalidToken(request, response, request.getContextPath() + artifactPath.group("path"));
-            return;
-        }
-
-        response.setHeader("X-Frame-Options", null);
-
-        ArtifactAccessTokens.setGrant(request, grant.get());
-        try {
-            SessionUtils.setCurrentUser(grant.get().user());
-            chain.doFilter(request, response);
-        } finally {
-            SessionUtils.unsetCurrentUser();
+        Optional<GoUserPrincipal> user = tokens.findUser(token).filter(this::isEnabled);
+        if (user.isEmpty()) {
+            handleInvalidToken(request, response, artifactPath);
+        } else if (!user.get().canViewArtifact(artifactPath)) {
+            response.sendError(HttpServletResponse.SC_FORBIDDEN);
+        } else {
+            try {
+                SessionUtils.setCurrentUser(user.get());
+                chain.doFilter(request, response);
+            } finally {
+                SessionUtils.unsetCurrentUser();
+            }
         }
     }
 
-    private static void handleInvalidToken(HttpServletRequest request, HttpServletResponse response, String pathWithoutToken) throws IOException {
-        if (ArtifactIsolation.isBrowserNavigation(request)) {
+    private boolean isEnabled(GoUserPrincipal user) {
+        return userService.findUserByName(user.getUsername()).isEnabled();
+    }
+
+    private static void handleInvalidToken(HttpServletRequest request, HttpServletResponse response, String artifactPath) throws IOException {
+        if (ArtifactIsolation.OPENED_IN_BROWSER.matches(request)) {
             String query = request.getQueryString();
-            response.sendRedirect(pathWithoutToken + (query == null ? "" : "?" + query));
+            response.sendRedirect(request.getContextPath() + "/files/" + UriEncodingUtil.encodePathPartial(artifactPath) + (query == null ? "" : "?" + query));
         } else {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
         }

@@ -42,18 +42,18 @@ class ArtifactAccessTokensTest {
     }
 
     @Test
-    void shouldNotExtendValidityWhenReused() {
+    void shouldExtendValidityWhenIssuedAgain() {
         String token = tokens.issue(bob, job(1, "1"));
 
-        nanos.addAndGet(EXPIRY.dividedBy(2).toNanos() - 1);
+        nanos.addAndGet(EXPIRY.minusMillis(1).toNanos());
         assertThat(tokens.issue(bob, job(1, "1"))).isEqualTo(token);
 
-        nanos.addAndGet(1);
-        assertThat(tokens.issue(bob, job(1, "1"))).isNotEqualTo(token);
-        assertThat(tokens.find(token)).isPresent();
+        nanos.addAndGet(EXPIRY.minusMillis(1).toNanos());
+        assertThat(tokens.findUser(token)).isPresent();
 
-        nanos.addAndGet(EXPIRY.dividedBy(2).toNanos());
-        assertThat(tokens.find(token)).isEmpty();
+        nanos.addAndGet(Duration.ofMillis(1).toNanos());
+        assertThat(tokens.findUser(token)).isEmpty();
+        assertThat(tokens.issue(bob, job(1, "1"))).isNotEqualTo(token);
     }
 
     private static JobIdentifier job(int pipelineCounter, String stageCounter) {

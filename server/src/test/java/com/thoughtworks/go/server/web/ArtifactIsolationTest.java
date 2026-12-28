@@ -19,6 +19,7 @@ import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.ArtifactAccessTokens;
 import com.thoughtworks.go.server.security.SessionAuthority;
+import com.thoughtworks.go.server.security.JobArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.util.SystemEnvironment;
 import org.junit.jupiter.api.AfterEach;
@@ -26,6 +27,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -42,7 +44,14 @@ class ArtifactIsolationTest {
     private final SystemEnvironment systemEnvironment = mock(SystemEnvironment.class);
     private final ArtifactIsolation isolation = new ArtifactIsolation(tokens, systemEnvironment);
     private final MockHttpServletRequest request = new MockHttpServletRequest("GET", "/go/spring-internal/artifact/GET/");
-    private final MockHttpServletResponse response = new MockHttpServletResponse();
+    private final MockHttpServletResponse response = new MockHttpServletResponse() {
+        @Override
+        public void setHeader(String name, String value) {
+            if (value != null) { // null removes headers in Jetty
+                super.setHeader(name, value);
+            }
+        }
+    };
 
     @BeforeEach
     void setUp() {
@@ -51,12 +60,7 @@ class ArtifactIsolationTest {
 
         request.setContextPath("/go");
         request.addHeader("Accept", "text/html,*/*;q=0.8");
-        request.setParameter("pipelineName", "up42");
-        request.setParameter("pipelineCounter", "1");
-        request.setParameter("stageName", "stage");
-        request.setParameter("stageCounter", "1");
-        request.setParameter("buildName", "job");
-        request.setAttribute(RequestDispatcher.FORWARD_REQUEST_URI, "/go/files/up42/1/stage/1/job/a%20b/index.html");
+        request.setParameter("filePath", "a b/index.html");
         request.setAttribute(RequestDispatcher.FORWARD_QUERY_STRING, "x=y");
     }
 
@@ -68,37 +72,22 @@ class ArtifactIsolationTest {
     @ParameterizedTest
     @ValueSource(strings = {"text/html", "text/html;charset=utf-8", "application/xhtml+xml", "image/svg+xml", "application/xml"})
     void shouldRedirectBrowsersToPathWithToken(String mimeType) throws Exception {
-        assertThat(isolation.isolate(request, response, job, mimeType)).isEqualTo(REDIRECTED);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf(mimeType))).isEqualTo(REDIRECTED);
         assertThat(response.getRedirectedUrl()).matches("/go/isolated/[0-9a-f]{32}/files/up42/1/stage/1/job/a%20b/index\\.html\\?x=y");
 
         String token = response.getRedirectedUrl().split("/")[3];
-        assertThat(tokens.find(token)).hasValueSatisfying(grant -> {
-            assertThat(grant.user().getUsername()).isEqualTo("bob");
-            assertThat(grant.allows(request)).isTrue();
-            request.setParameter("buildName", "other");
-            assertThat(grant.allows(request)).isFalse();
+        assertThat(tokens.findUser(token)).hasValueSatisfying(user -> {
+            assertThat(user.getUsername()).isEqualTo("bob");
+            assertThat(user.canViewArtifact("up42/1/stage/1/job/a b/index.html")).isTrue();
         });
     }
 
     @Test
-    void shouldRedirectLatestToTheJobInstanceItCurrentlyRefersTo() throws Exception {
-        request.setParameter("pipelineCounter", "latest");
-        request.setParameter("stageCounter", "latest");
-        request.setAttribute(RequestDispatcher.FORWARD_REQUEST_URI, "/go/files/up42/latest/stage/latest/job/index.html");
-
-        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(REDIRECTED);
-        assertThat(response.getRedirectedUrl()).matches("/go/isolated/[0-9a-f]{32}/files/up42/1/stage/1/job/index\\.html\\?x=y");
-
-        String token = response.getRedirectedUrl().split("/")[3];
-        assertThat(tokens.find(token)).hasValueSatisfying(grant -> assertThat(grant.allows(request)).isFalse());
-    }
-
-    @Test
     void shouldServeSandboxedContentOnceTokenIsUsed() throws Exception {
-        ArtifactAccessTokens.setGrant(request, tokens.find(tokens.issue(SessionUtils.getCurrentUser(), job)).orElseThrow());
+        SessionUtils.setCurrentUser(SessionUtils.getCurrentUser().restrictedTo(new JobArtifactsAuthority(job)));
 
-        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(SEND_ISOLATED_PAGE);
-        assertThat(isolation.isolate(request, response, job, "image/svg+xml")).isEqualTo(SEND_UNCHANGED);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/html"))).isEqualTo(SEND_ISOLATED_PAGE);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf("image/svg+xml"))).isEqualTo(SEND_UNCHANGED);
         assertSandboxed();
     }
 
@@ -106,19 +95,19 @@ class ArtifactIsolationTest {
     void shouldServeSandboxedContentWithoutRedirectToApiClients() throws Exception {
         request.addHeader("Authorization", "Bearer some-token");
 
-        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(SEND_UNCHANGED);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/html"))).isEqualTo(SEND_UNCHANGED);
         assertSandboxed();
     }
 
     @Test
     void shouldServeSandboxedContentWithoutRedirectWhenItCannotLoadOtherArtifacts() throws Exception {
-        assertThat(isolation.isolate(request, response, job, "text/plain")).isEqualTo(SEND_UNCHANGED);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/plain"))).isEqualTo(SEND_UNCHANGED);
         assertSandboxed();
     }
 
     @Test
     void shouldNotIsolatePdfs() throws Exception {
-        assertThat(isolation.isolate(request, response, job, "application/pdf")).isEqualTo(SEND_UNCHANGED);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf("application/pdf"))).isEqualTo(SEND_UNCHANGED);
         assertThat(response.getHeader("Content-Security-Policy")).isNull();
     }
 
@@ -126,7 +115,7 @@ class ArtifactIsolationTest {
     void shouldNotIsolateForAgents() throws Exception {
         SessionUtils.setCurrentUser(GoUserPrincipal.forAgent("uuid"));
 
-        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(SEND_UNCHANGED);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/html"))).isEqualTo(SEND_UNCHANGED);
         assertThat(response.getHeader("Content-Security-Policy")).isNull();
     }
 
@@ -134,7 +123,7 @@ class ArtifactIsolationTest {
     void shouldNotIsolateWhenDisabled() throws Exception {
         when(systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)).thenReturn(false);
 
-        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(SEND_UNCHANGED);
+        assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/html"))).isEqualTo(SEND_UNCHANGED);
         assertThat(response.getHeader("Content-Security-Policy")).isNull();
     }
 

@@ -19,6 +19,7 @@ import com.thoughtworks.go.domain.JobIdentifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.ServletContextAware;
 import org.springframework.web.servlet.View;
@@ -103,7 +104,7 @@ public class FileView implements View, ServletContextAware {
     @Override
     public void render(Map<String, ?> model, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws IOException {
         File file = (File) model.get("targetFile");
-        switch (artifactIsolation.isolate(httpServletRequest, httpServletResponse, (JobIdentifier) model.get("job"), getMimeType(file.getName()))) {
+        switch (artifactIsolation.isolate(httpServletRequest, httpServletResponse, (JobIdentifier) model.get("job"), MediaType.valueOf(getMimeType(file.getName())))) {
             case REDIRECTED -> {
             }
             case SEND_ISOLATED_PAGE -> sendIsolatedPage(file, httpServletResponse);

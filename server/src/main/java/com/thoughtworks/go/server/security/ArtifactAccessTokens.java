@@ -25,7 +25,6 @@ import com.thoughtworks.go.util.SystemEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 
-import javax.servlet.http.HttpServletRequest;
 import java.time.Duration;
 import java.util.Optional;
 
@@ -35,10 +34,8 @@ import java.util.Optional;
  */
 @Component
 public class ArtifactAccessTokens {
-    private static final String GRANT_ATTRIBUTE = "GOCD_ARTIFACT_ACCESS_GRANT";
-
-    private final Cache<String, Grant> grants;
-    private final Cache<Grant, String> reusableTokens;
+    private final Cache<String, GoUserPrincipal> tokenToUser;
+    private final Cache<GoUserPrincipal, String> userToToken;
 
     @Autowired
     public ArtifactAccessTokens(SystemEnvironment systemEnvironment) {
@@ -46,48 +43,22 @@ public class ArtifactAccessTokens {
     }
 
     ArtifactAccessTokens(Duration expiry, Ticker ticker) {
-        grants = Caffeine.newBuilder().ticker(ticker).expireAfterWrite(expiry).maximumSize(10_000).build();
-        reusableTokens = Caffeine.newBuilder().ticker(ticker).expireAfterWrite(expiry.dividedBy(2)).maximumSize(10_000).build();
+        Caffeine<Object, Object> cacheBuilder = Caffeine.newBuilder().ticker(ticker).expireAfterWrite(expiry).maximumSize(10_000);
+        tokenToUser = cacheBuilder.build();
+        userToToken = cacheBuilder.build();
     }
 
-    public synchronized String issue(GoUserPrincipal user, JobIdentifier job) {
-        Grant grant = new Grant(user, job.buildLocatorUrlSafe());
-        String existingToken = reusableTokens.getIfPresent(grant);
-        if (existingToken != null && find(existingToken).isPresent()) {
-            return existingToken;
-        }
-
-        String token = CryptoUtils.secureRandomHex(16);
-        grants.put(token, grant);
-        reusableTokens.put(grant, token);
+    /**
+     * @return a token valid from now until the expiry, which is the same as any still valid for this user and job
+     */
+    public String issue(GoUserPrincipal user, JobIdentifier job) {
+        GoUserPrincipal restrictedUser = user.restrictedTo(new JobArtifactsAuthority(job));
+        String token = userToToken.asMap().compute(restrictedUser, (u, existing) -> existing == null ? CryptoUtils.secureRandomHex(16) : existing);
+        tokenToUser.put(token, restrictedUser);
         return token;
     }
 
-    public Optional<Grant> find(String token) {
-        return Optional.ofNullable(grants.getIfPresent(token));
-    }
-
-    public static void setGrant(HttpServletRequest request, Grant grant) {
-        request.setAttribute(GRANT_ATTRIBUTE, grant);
-    }
-
-    public static Optional<Grant> grantFor(HttpServletRequest request) {
-        return Optional.ofNullable((Grant) request.getAttribute(GRANT_ATTRIBUTE));
-    }
-
-    private static String jobLocatorFrom(HttpServletRequest request) {
-        return String.join("/",
-            request.getParameter("pipelineName"),
-            request.getParameter("pipelineCounter"),
-            request.getParameter("stageName"),
-            request.getParameter("stageCounter"),
-            request.getParameter("buildName")
-        );
-    }
-
-    public record Grant(GoUserPrincipal user, String jobLocator) {
-        public boolean allows(HttpServletRequest request) {
-            return jobLocator.equals(jobLocatorFrom(request));
-        }
+    public Optional<GoUserPrincipal> findUser(String token) {
+        return Optional.ofNullable(tokenToUser.getIfPresent(token));
     }
 }
