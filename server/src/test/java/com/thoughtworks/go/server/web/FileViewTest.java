@@ -46,6 +46,7 @@ public class FileViewTest {
     private FileView view;
 
     private ServletContext mockServletContext;
+    private final ArtifactIsolation artifactIsolation = mock(ArtifactIsolation.class);
     private File file;
 
     @BeforeEach
@@ -53,7 +54,7 @@ public class FileViewTest {
         mockRequest = new MockHttpServletRequest();
         mockResponse = new MockHttpServletResponse();
         mockServletContext = mock(ServletContext.class);
-        view = new FileView();
+        view = new FileView(artifactIsolation);
         view.setServletContext(mockServletContext);
         file = newFile(tempDir.resolve("file.txt"));
         Files.writeString(file.toPath(), "hello", UTF_8);

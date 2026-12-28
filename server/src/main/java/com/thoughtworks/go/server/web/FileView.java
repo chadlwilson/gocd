@@ -15,8 +15,10 @@
  */
 package com.thoughtworks.go.server.web;
 
+import com.thoughtworks.go.domain.JobIdentifier;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.ServletContextAware;
 import org.springframework.web.servlet.View;
@@ -37,7 +39,14 @@ public class FileView implements View, ServletContextAware {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(FileView.class);
 
+    private final ArtifactIsolation artifactIsolation;
+
     private ServletContext servletContext;
+
+    @Autowired
+    public FileView(ArtifactIsolation artifactIsolation) {
+        this.artifactIsolation = artifactIsolation;
+    }
 
     private ServletContext getServletContext() {
         return this.servletContext;
@@ -94,6 +103,9 @@ public class FileView implements View, ServletContextAware {
     @Override
     public void render(Map<String, ?> model, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws IOException {
         File file = (File) model.get("targetFile");
+        if (artifactIsolation.isolate(httpServletRequest, httpServletResponse, (JobIdentifier) model.get("job"), getMimeType(file.getName()))) {
+            return;
+        }
         handleFileWithLogging(httpServletResponse, file);
     }
 

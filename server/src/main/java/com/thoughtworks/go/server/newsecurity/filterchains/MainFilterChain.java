@@ -15,6 +15,7 @@
  */
 package com.thoughtworks.go.server.newsecurity.filterchains;
 
+import com.thoughtworks.go.server.newsecurity.filters.ArtifactAccessTokenFilter;
 import com.thoughtworks.go.server.newsecurity.filters.ModeAwareFilter;
 import com.thoughtworks.go.server.newsecurity.handlers.RequestRejectedExceptionHandler;
 import com.thoughtworks.go.server.web.BackupFilter;
@@ -40,10 +41,12 @@ public class MainFilterChain extends FilterChainProxy {
     @Autowired
     public MainFilterChain(BackupFilter backupFilter,
                            ModeAwareFilter modeAwareFilter,
-                           DefaultSessionBasedFilterChain defaultSessionBasedFilterChain
+                           DefaultSessionBasedFilterChain defaultSessionBasedFilterChain,
+                           ArtifactAccessTokenFilter artifactAccessTokenFilter
                            ) {
 
         super(FilterChainBuilder.newInstance()
+                .addFilterChain(ArtifactAccessTokenFilter.PATH_PATTERN, backupFilter, artifactAccessTokenFilter)
                 .addFilterChain("/**",
                         backupFilter,
                         modeAwareFilter,

@@ -50,7 +50,7 @@ public class LocalArtifactsView implements ArtifactsView {
                 : artifactsService.findArtifact(translatedId, filePath);
 
         if (file.exists() && file.isFile()) {
-            return FileModelAndView.createFileView(file, sha);
+            return FileModelAndView.createFileView(translatedId, file, sha);
         }
 
         //return the contents of the specified directory formatted as required
