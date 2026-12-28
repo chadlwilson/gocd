@@ -103,10 +103,17 @@ public class FileView implements View, ServletContextAware {
     @Override
     public void render(Map<String, ?> model, HttpServletRequest httpServletRequest, HttpServletResponse httpServletResponse) throws IOException {
         File file = (File) model.get("targetFile");
-        if (artifactIsolation.isolate(httpServletRequest, httpServletResponse, (JobIdentifier) model.get("job"), getMimeType(file.getName()))) {
-            return;
+        switch (artifactIsolation.isolate(httpServletRequest, httpServletResponse, (JobIdentifier) model.get("job"), getMimeType(file.getName()))) {
+            case REDIRECTED -> {
+            }
+            case SEND_ISOLATED_PAGE -> sendIsolatedPage(file, httpServletResponse);
+            case SEND_UNCHANGED -> handleFileWithLogging(httpServletResponse, file);
         }
-        handleFileWithLogging(httpServletResponse, file);
+    }
+
+    private void sendIsolatedPage(File file, HttpServletResponse response) throws IOException {
+        seContentType(response, file.getName());
+        IsolatedHtmlPage.send(file, response);
     }
 
     private void handleFileWithLogging(HttpServletResponse httpServletResponse, File file) throws IOException {

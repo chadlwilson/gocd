@@ -31,6 +31,7 @@ import org.springframework.mock.web.MockHttpServletResponse;
 
 import javax.servlet.RequestDispatcher;
 
+import static com.thoughtworks.go.server.web.ArtifactIsolation.Result.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -67,7 +68,7 @@ class ArtifactIsolationTest {
     @ParameterizedTest
     @ValueSource(strings = {"text/html", "text/html;charset=utf-8", "application/xhtml+xml", "image/svg+xml", "application/xml"})
     void shouldRedirectBrowsersToPathWithToken(String mimeType) throws Exception {
-        assertThat(isolation.isolate(request, response, job, mimeType)).isTrue();
+        assertThat(isolation.isolate(request, response, job, mimeType)).isEqualTo(REDIRECTED);
         assertThat(response.getRedirectedUrl()).matches("/go/isolated/[0-9a-f]{32}/files/up42/1/stage/1/job/a%20b/index\\.html\\?x=y");
 
         String token = response.getRedirectedUrl().split("/")[3];
@@ -85,7 +86,7 @@ class ArtifactIsolationTest {
         request.setParameter("stageCounter", "latest");
         request.setAttribute(RequestDispatcher.FORWARD_REQUEST_URI, "/go/files/up42/latest/stage/latest/job/index.html");
 
-        assertThat(isolation.isolate(request, response, job, "text/html")).isTrue();
+        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(REDIRECTED);
         assertThat(response.getRedirectedUrl()).matches("/go/isolated/[0-9a-f]{32}/files/up42/1/stage/1/job/index\\.html\\?x=y");
 
         String token = response.getRedirectedUrl().split("/")[3];
@@ -96,8 +97,8 @@ class ArtifactIsolationTest {
     void shouldServeSandboxedContentOnceTokenIsUsed() throws Exception {
         ArtifactAccessTokens.setGrant(request, tokens.find(tokens.issue(SessionUtils.getCurrentUser(), job)).orElseThrow());
 
-        assertThat(isolation.isolate(request, response, job, "text/html")).isFalse();
-        assertThat(isolation.isolate(request, response, job, "image/svg+xml")).isFalse();
+        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(SEND_ISOLATED_PAGE);
+        assertThat(isolation.isolate(request, response, job, "image/svg+xml")).isEqualTo(SEND_UNCHANGED);
         assertSandboxed();
     }
 
@@ -105,19 +106,19 @@ class ArtifactIsolationTest {
     void shouldServeSandboxedContentWithoutRedirectToApiClients() throws Exception {
         request.addHeader("Authorization", "Bearer some-token");
 
-        assertThat(isolation.isolate(request, response, job, "text/html")).isFalse();
+        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(SEND_UNCHANGED);
         assertSandboxed();
     }
 
     @Test
     void shouldServeSandboxedContentWithoutRedirectWhenItCannotLoadOtherArtifacts() throws Exception {
-        assertThat(isolation.isolate(request, response, job, "text/plain")).isFalse();
+        assertThat(isolation.isolate(request, response, job, "text/plain")).isEqualTo(SEND_UNCHANGED);
         assertSandboxed();
     }
 
     @Test
     void shouldNotIsolatePdfs() throws Exception {
-        assertThat(isolation.isolate(request, response, job, "application/pdf")).isFalse();
+        assertThat(isolation.isolate(request, response, job, "application/pdf")).isEqualTo(SEND_UNCHANGED);
         assertThat(response.getHeader("Content-Security-Policy")).isNull();
     }
 
@@ -125,7 +126,7 @@ class ArtifactIsolationTest {
     void shouldNotIsolateForAgents() throws Exception {
         SessionUtils.setCurrentUser(GoUserPrincipal.forAgent("uuid"));
 
-        assertThat(isolation.isolate(request, response, job, "text/html")).isFalse();
+        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(SEND_UNCHANGED);
         assertThat(response.getHeader("Content-Security-Policy")).isNull();
     }
 
@@ -133,7 +134,7 @@ class ArtifactIsolationTest {
     void shouldNotIsolateWhenDisabled() throws Exception {
         when(systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)).thenReturn(false);
 
-        assertThat(isolation.isolate(request, response, job, "text/html")).isFalse();
+        assertThat(isolation.isolate(request, response, job, "text/html")).isEqualTo(SEND_UNCHANGED);
         assertThat(response.getHeader("Content-Security-Policy")).isNull();
     }
 

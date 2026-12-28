@@ -56,27 +56,32 @@ public class ArtifactIsolation {
             && accept != null && accept.contains(MediaType.TEXT_HTML_VALUE);
     }
 
-    /**
-     * @return true if the browser was redirected to a location which can be isolated, so there is nothing further to send
-     */
-    boolean isolate(HttpServletRequest request, HttpServletResponse response, JobIdentifier job, String mimeType) throws IOException {
+    enum Result {
+        SEND_UNCHANGED, SEND_ISOLATED_PAGE, REDIRECTED
+    }
+
+    Result isolate(HttpServletRequest request, HttpServletResponse response, JobIdentifier job, String mimeType) throws IOException {
         // Browsers refuse to show sandboxed PDFs, and already isolate them within their viewers
         if (SessionUtils.getCurrentUser().isAgent() || mimeType.equals(MediaType.APPLICATION_PDF_VALUE) || !systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)) {
-            return false;
+            return Result.SEND_UNCHANGED;
         }
 
         response.setHeader("Content-Security-Policy", SANDBOX);
         // Browsers refuse to navigate to sandboxed documents with any other policy
         response.setHeader("Cross-Origin-Opener-Policy", "unsafe-none");
 
-        if (canLoadOtherArtifacts(mimeType) && ArtifactAccessTokens.grantFor(request).isEmpty() && isBrowserNavigation(request)) {
+        if (ArtifactAccessTokens.grantFor(request).isPresent()) {
+            return mimeType.startsWith(MediaType.TEXT_HTML_VALUE) ? Result.SEND_ISOLATED_PAGE : Result.SEND_UNCHANGED;
+        }
+
+        if (canLoadOtherArtifacts(mimeType) && isBrowserNavigation(request)) {
             Optional<String> location = locationWithToken(request, job);
             if (location.isPresent()) {
                 response.sendRedirect(location.get());
-                return true;
+                return Result.REDIRECTED;
             }
         }
-        return false;
+        return Result.SEND_UNCHANGED;
     }
 
     private Optional<String> locationWithToken(HttpServletRequest request, JobIdentifier job) {

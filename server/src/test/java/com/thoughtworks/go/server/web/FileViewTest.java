@@ -18,12 +18,15 @@ package com.thoughtworks.go.server.web;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import javax.servlet.ServletContext;
 import javax.servlet.http.HttpServletResponse;
 import java.io.File;
+import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -31,6 +34,7 @@ import java.util.Map;
 
 import static com.thoughtworks.go.server.controller.actions.TextAction.CONTENT_TYPE;
 import static com.thoughtworks.go.util.TempDirUtils.newFile;
+import static java.nio.charset.StandardCharsets.UTF_16;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.Mockito.*;
@@ -56,6 +60,7 @@ public class FileViewTest {
         mockServletContext = mock(ServletContext.class);
         view = new FileView(artifactIsolation);
         view.setServletContext(mockServletContext);
+        when(artifactIsolation.isolate(any(), any(), any(), any())).thenReturn(ArtifactIsolation.Result.SEND_UNCHANGED);
         file = newFile(tempDir.resolve("file.txt"));
         Files.writeString(file.toPath(), "hello", UTF_8);
     }
@@ -112,6 +117,30 @@ public class FileViewTest {
         view.render(model, mockRequest, mockResponse);
         assertEquals("text/plain;charset=utf-8", mockResponse.getContentType());
         assertEquals("UTF-8", mockResponse.getCharacterEncoding());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"<!DOCTYPE html>", "\uFEFF\n<!-- a > b -->\n<!doctype html PUBLIC 'x'>", "<?xml version='1.0'?><!DOCTYPE html>"})
+    void shouldAddStorageScriptToIsolatedPagesAfterDoctype(String upToDoctype) throws Exception {
+        assertEquals(upToDoctype + new String(IsolatedHtmlPage.STORAGE_SCRIPT, UTF_8) + "<p>héllo</p>", renderIsolated(upToDoctype + "<p>héllo</p>", UTF_8));
+    }
+
+    @Test
+    void shouldNotChangeIsolatedPagesWithoutRecognisableDoctype() throws Exception {
+        assertEquals("<p>héllo</p>", renderIsolated("<p>héllo</p>", UTF_8));
+        assertEquals("<!DOCTYPE html><p>héllo</p>", renderIsolated("<!DOCTYPE html><p>héllo</p>", UTF_16));
+    }
+
+    private String renderIsolated(String content, Charset charset) throws Exception {
+        mockResponse = new MockHttpServletResponse();
+        when(mockServletContext.getMimeType(any())).thenReturn("text/html");
+        when(artifactIsolation.isolate(any(), any(), any(), any())).thenReturn(ArtifactIsolation.Result.SEND_ISOLATED_PAGE);
+        Files.writeString(file.toPath(), content, charset);
+
+        view.render(Map.of("targetFile", file), mockRequest, mockResponse);
+
+        assertEquals(mockResponse.getContentAsByteArray().length, getContentLength(mockResponse));
+        return new String(mockResponse.getContentAsByteArray(), charset);
     }
 
     private long getContentLength(MockHttpServletResponse mockResponse) {
