@@ -16,6 +16,7 @@
 package com.thoughtworks.go.server.web;
 
 import com.thoughtworks.go.domain.JobIdentifier;
+import com.thoughtworks.go.server.service.RailsAssetsService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -41,12 +42,14 @@ public class FileView implements View, ServletContextAware {
     private static final Logger LOGGER = LoggerFactory.getLogger(FileView.class);
 
     private final ArtifactIsolation artifactIsolation;
+    private final RailsAssetsService railsAssetsService;
 
     private ServletContext servletContext;
 
     @Autowired
-    public FileView(ArtifactIsolation artifactIsolation) {
+    public FileView(ArtifactIsolation artifactIsolation, RailsAssetsService railsAssetsService) {
         this.artifactIsolation = artifactIsolation;
+        this.railsAssetsService = railsAssetsService;
     }
 
     private ServletContext getServletContext() {
@@ -107,14 +110,15 @@ public class FileView implements View, ServletContextAware {
         switch (artifactIsolation.isolate(httpServletRequest, httpServletResponse, (JobIdentifier) model.get("job"), MediaType.valueOf(getMimeType(file.getName())))) {
             case REDIRECTED -> {
             }
-            case SEND_ISOLATED_PAGE -> sendIsolatedPage(file, httpServletResponse);
+            case SEND_ISOLATED_PAGE -> sendIsolatedPage(file, httpServletRequest, httpServletResponse);
             case SEND_UNCHANGED -> handleFileWithLogging(httpServletResponse, file);
         }
     }
 
-    private void sendIsolatedPage(File file, HttpServletResponse response) throws IOException {
+    private void sendIsolatedPage(File file, HttpServletRequest request, HttpServletResponse response) throws IOException {
         seContentType(response, file.getName());
-        IsolatedHtmlPage.send(file, response);
+        String scriptUrl = request.getContextPath() + "/" + railsAssetsService.getAssetPath(IsolatedHtmlPage.SCRIPT);
+        IsolatedHtmlPage.send(file, scriptUrl, response);
     }
 
     private void handleFileWithLogging(HttpServletResponse httpServletResponse, File file) throws IOException {

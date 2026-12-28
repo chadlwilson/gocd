@@ -15,6 +15,7 @@
  */
 package com.thoughtworks.go.server.web;
 
+import com.thoughtworks.go.server.service.RailsAssetsService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -51,6 +52,7 @@ public class FileViewTest {
 
     private ServletContext mockServletContext;
     private final ArtifactIsolation artifactIsolation = mock(ArtifactIsolation.class);
+    private final RailsAssetsService railsAssetsService = mock(RailsAssetsService.class);
     private File file;
 
     @BeforeEach
@@ -58,7 +60,7 @@ public class FileViewTest {
         mockRequest = new MockHttpServletRequest();
         mockResponse = new MockHttpServletResponse();
         mockServletContext = mock(ServletContext.class);
-        view = new FileView(artifactIsolation);
+        view = new FileView(artifactIsolation, railsAssetsService);
         view.setServletContext(mockServletContext);
         when(artifactIsolation.isolate(any(), any(), any(), any())).thenReturn(ArtifactIsolation.Result.SEND_UNCHANGED);
         file = newFile(tempDir.resolve("file.txt"));
@@ -120,19 +122,26 @@ public class FileViewTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"<!DOCTYPE html>", "\uFEFF\n<!-- a > b -->\n<!doctype html PUBLIC 'x'>", "<?xml version='1.0'?><!DOCTYPE html>"})
-    void shouldAddStorageScriptToIsolatedPagesAfterDoctype(String upToDoctype) throws Exception {
-        assertEquals(upToDoctype + new String(IsolatedHtmlPage.STORAGE_SCRIPT, UTF_8) + "<p>héllo</p>", renderIsolated(upToDoctype + "<p>héllo</p>", UTF_8));
+    @ValueSource(strings = {
+        "<!DOCTYPE html><html lang='en'><HEAD>",
+        "<!-- a > b --><html>\n<head\nprefix='x'>",
+        "<head>",
+        "<!DOCTYPE html PUBLIC 'x'><html lang='en'>",
+    })
+    void shouldAddScriptToStartOfHeadOfIsolatedPages(String upToHead) throws Exception {
+        assertEquals(upToHead + "<script src=\"/go/assets/page-digest.js\"></script><header>héllo</header>", renderIsolated(upToHead + "<header>héllo</header>", UTF_8));
     }
 
     @Test
-    void shouldNotChangeIsolatedPagesWithoutRecognisableDoctype() throws Exception {
-        assertEquals("<p>héllo</p>", renderIsolated("<p>héllo</p>", UTF_8));
-        assertEquals("<!DOCTYPE html><p>héllo</p>", renderIsolated("<!DOCTYPE html><p>héllo</p>", UTF_16));
+    void shouldNotChangeIsolatedPagesWithoutRecognisableHeadOrHtml() throws Exception {
+        assertEquals("<!DOCTYPE html><header>héllo</header>", renderIsolated("<!DOCTYPE html><header>héllo</header>", UTF_8));
+        assertEquals("<html><head></head>héllo</html>", renderIsolated("<html><head></head>héllo</html>", UTF_16));
     }
 
     private String renderIsolated(String content, Charset charset) throws Exception {
         mockResponse = new MockHttpServletResponse();
+        mockRequest.setContextPath("/go");
+        when(railsAssetsService.getAssetPath("artifacts/isolated_page.js")).thenReturn("assets/page-digest.js");
         when(mockServletContext.getMimeType(any())).thenReturn("text/html");
         when(artifactIsolation.isolate(any(), any(), any(), any())).thenReturn(ArtifactIsolation.Result.SEND_ISOLATED_PAGE);
         Files.writeString(file.toPath(), content, charset);

@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-/*
- * Added to HTML artifacts by IsolatedHtmlPage. Browsers do not allow isolated pages to use storage or cookies, and many
- * reports fail to display if trying to do so throws an error. Gives them storage which lasts until the page is closed.
- */
+// Runs within HTML artifacts, before their own scripts. See IsolatedHtmlPage.
+
+// Browsers do not allow isolated pages to use storage or cookies, and many reports fail to display if trying to do so
+// throws an error. Gives them storage which lasts until the page is closed.
 (function () {
   class TemporaryStorage {
     get length() {
@@ -58,4 +58,28 @@
   replaceIfBlocked(document, "cookie", "");
 
   document.currentScript.remove();
+})();
+
+// GoCD cannot see the height of isolated pages within job tabs, so tell it. See old_application.js.
+(function () {
+  if (window.parent === window) {
+    return;
+  }
+
+  let lastWidth = window.innerWidth;
+  let onlyFrameHeightChanged = false;
+
+  // Pages sized relative to the frame's height would otherwise make it grow forever
+  window.addEventListener("resize", () => {
+    onlyFrameHeightChanged = window.innerWidth === lastWidth;
+    lastWidth = window.innerWidth;
+    setTimeout(() => onlyFrameHeightChanged = false);
+  });
+
+  new ResizeObserver(() => {
+    if (!onlyFrameHeightChanged) {
+      const height = Math.ceil(document.documentElement.getBoundingClientRect().height);
+      window.parent.postMessage({isolatedPageHeight: height}, window.location.origin);
+    }
+  }).observe(document.documentElement);
 })();

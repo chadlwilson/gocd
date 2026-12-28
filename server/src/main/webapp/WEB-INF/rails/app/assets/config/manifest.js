@@ -19,6 +19,9 @@
 //= link application.js
 //= link lib/d3-3.5.17.js
 
+// Added to isolated HTML artifacts by `IsolatedHtmlPage`
+//= link artifacts/isolated_page.js
+
 // Used by legacy templates `_header.ftlh`
 //= link application.css
 //= link patterns/application.css

@@ -15,60 +15,52 @@
  */
 package com.thoughtworks.go.server.web;
 
-import org.springframework.core.io.ClassPathResource;
-
 import javax.servlet.http.HttpServletResponse;
 import java.io.BufferedInputStream;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
-import java.util.Locale;
+import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 
 /**
- * Adds a script to HTML artifacts, so that reports which use browser storage still work when isolated.
+ * Adds a script to the start of the head of HTML artifacts, so that they work better when isolated. If there is no head,
+ * browsers create one for a script at the start of the html element. Pages with neither are sent unchanged.
  */
 class IsolatedHtmlPage {
-    static final byte[] STORAGE_SCRIPT = loadScript("isolated-page-storage.js");
-    private static final int MAX_DOCTYPE_POSITION = 4096;
+    static final String SCRIPT = "artifacts/isolated_page.js";
+
+    private static final Pattern HEAD = Pattern.compile("<head(\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
+    private static final Pattern HTML = Pattern.compile("<html(\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
+    private static final int MAX_SCRIPT_POSITION = 8192;
 
     private IsolatedHtmlPage() {
     }
 
-    static void send(File page, HttpServletResponse response) throws IOException {
+    static void send(File page, String scriptUrl, HttpServletResponse response) throws IOException {
         try (BufferedInputStream input = new BufferedInputStream(new FileInputStream(page))) {
-            input.mark(MAX_DOCTYPE_POSITION);
-            int endOfDoctype = endOfDoctype(new String(input.readNBytes(MAX_DOCTYPE_POSITION), ISO_8859_1));
+            input.mark(MAX_SCRIPT_POSITION);
+            // Has a character for every byte, so that positions are the same regardless of the page's actual encoding
+            String startOfPage = new String(input.readNBytes(MAX_SCRIPT_POSITION), ISO_8859_1);
             input.reset();
+            Optional<Matcher> insertAfter = Stream.of(HEAD, HTML).map(tag -> tag.matcher(startOfPage)).filter(Matcher::find).findFirst();
 
             OutputStream out = response.getOutputStream();
-            if (endOfDoctype > 0) {
-                response.setContentLengthLong(page.length() + STORAGE_SCRIPT.length);
-                out.write(input.readNBytes(endOfDoctype));
-                out.write(STORAGE_SCRIPT);
+            if (insertAfter.isPresent()) {
+                byte[] script = "<script src=\"%s\"></script>".formatted(scriptUrl).getBytes(US_ASCII);
+                response.setContentLengthLong(page.length() + script.length);
+                out.write(input.readNBytes(insertAfter.get().end()));
+                out.write(script);
             } else {
                 response.setContentLengthLong(page.length());
             }
             input.transferTo(out);
-        }
-    }
-
-    private static int endOfDoctype(String startOfPage) {
-        int doctype = startOfPage.toLowerCase(Locale.ROOT).indexOf("<!doctype");
-        return doctype < 0 ? 0 : startOfPage.indexOf('>', doctype) + 1;
-    }
-
-    private static byte[] loadScript(String name) {
-        try (InputStream input = new ClassPathResource(name, IsolatedHtmlPage.class).getInputStream()) {
-            String script = new String(input.readAllBytes(), US_ASCII);
-            return ("<script>" + script + "</script>").getBytes(US_ASCII);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         }
     }
 }
