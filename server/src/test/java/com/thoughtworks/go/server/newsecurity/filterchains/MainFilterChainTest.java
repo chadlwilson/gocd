@@ -32,7 +32,7 @@ import static org.mockito.Mockito.mock;
 
 class MainFilterChainTest {
     private final MainFilterChain filterChain = new MainFilterChain(
-        new BackupFilter(mock(BackupService.class)), null, null, null, null, null, null, null, null, null, null,
+        new BackupFilter(mock(BackupService.class)), null, null, null, null, null, null, null, null, null,
         new ArtifactAccessTokenFilter(new ArtifactAccessTokens(new SystemEnvironment()), null));
     private final MockHttpServletResponse response = new MockHttpServletResponse();
     private final MockFilterChain chain = new MockFilterChain();
