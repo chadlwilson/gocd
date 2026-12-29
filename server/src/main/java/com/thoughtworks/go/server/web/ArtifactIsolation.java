@@ -42,9 +42,6 @@ import java.util.Set;
  */
 @Component
 public class ArtifactIsolation {
-    private static final String ISOLATED_PATH_TEMPLATE = "/isolated/{token}/files/";
-    public static final String ISOLATED_PATH_TEMPLATE_PATTERN = ISOLATED_PATH_TEMPLATE + "**";
-
     private static final RequestMatcher ACCEPTS_HTML_EXPLICITLY = acceptsHtmlExplicitly();
 
     /**
@@ -106,9 +103,10 @@ public class ArtifactIsolation {
     }
 
     private static String isolatedLocation(HttpServletRequest request, JobIdentifier job, String token) {
-        String isolatedPath = UriComponentsBuilder.fromPath(request.getContextPath() + ISOLATED_PATH_TEMPLATE).buildAndExpand(token).toUriString();
-        String query = (String) request.getAttribute(RequestDispatcher.FORWARD_QUERY_STRING);
-        return isolatedPath + job.artifactLocatorUrlSafe(request.getParameter("filePath")) + (query == null ? "" : "?" + query);
+        IsolatedArtifactPath path = new IsolatedArtifactPath(token, job.artifactLocatorUrlSafe(request.getParameter("filePath")));
+        return UriComponentsBuilder.fromPath(request.getContextPath() + path.toEncodedPath())
+            .query((String) request.getAttribute(RequestDispatcher.FORWARD_QUERY_STRING))
+            .build().toUriString();
     }
 
     private static RequestMatcher acceptsHtmlExplicitly() {

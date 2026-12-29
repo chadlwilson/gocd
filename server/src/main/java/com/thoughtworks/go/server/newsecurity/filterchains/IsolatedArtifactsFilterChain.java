@@ -17,7 +17,7 @@ package com.thoughtworks.go.server.newsecurity.filterchains;
 
 import com.thoughtworks.go.server.newsecurity.filters.DenyAllAccessFilter;
 import com.thoughtworks.go.server.newsecurity.filters.IsolatedArtifactTokenFilter;
-import com.thoughtworks.go.server.web.ArtifactIsolation;
+import com.thoughtworks.go.server.web.IsolatedArtifactPath;
 import com.thoughtworks.go.server.web.BackupFilter;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -32,7 +32,7 @@ public class IsolatedArtifactsFilterChain extends FilterChainProxy {
     @Autowired
     public IsolatedArtifactsFilterChain(BackupFilter backupFilter, IsolatedArtifactTokenFilter isolatedArtifactTokenFilter) {
         super(FilterChainBuilder.newInstance()
-            .addFilterChain(HttpMethod.GET, ArtifactIsolation.ISOLATED_PATH_TEMPLATE_PATTERN, backupFilter, allowReadingFromAnyOrigin(), isolatedArtifactTokenFilter)
+            .addFilterChain(HttpMethod.GET, IsolatedArtifactPath.PATTERN, backupFilter, allowReadingFromAnyOrigin(), isolatedArtifactTokenFilter)
             .addFilterChain("/**", allowReadingFromAnyOrigin(), new DenyAllAccessFilter())
             .build());
     }

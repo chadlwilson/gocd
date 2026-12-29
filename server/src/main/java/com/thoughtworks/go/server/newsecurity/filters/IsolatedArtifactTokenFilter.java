@@ -20,13 +20,13 @@ import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.UserService;
 import com.thoughtworks.go.server.web.ArtifactIsolation;
+import com.thoughtworks.go.server.web.IsolatedArtifactPath;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
-import org.springframework.util.AntPathMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
-import org.springframework.web.util.UrlPathHelper;
+import org.springframework.web.util.UriComponentsBuilder;
 
 import javax.servlet.FilterChain;
 import javax.servlet.ServletException;
@@ -42,8 +42,6 @@ import java.util.Optional;
 @Component
 public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
     private static final Logger LOGGER = LoggerFactory.getLogger(IsolatedArtifactTokenFilter.class);
-    private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
-    private static final UrlPathHelper ENCODED_PATH_HELPER = encodedPathHelper();
 
     private final IsolatedArtifactTokens tokens;
     private final UserService userService;
@@ -56,18 +54,15 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
-        String encodedPath = ENCODED_PATH_HELPER.getPathWithinApplication(request);
-        if (!PATH_MATCHER.match(ArtifactIsolation.ISOLATED_PATH_TEMPLATE_PATTERN, encodedPath)) {
+        Optional<IsolatedArtifactPath> path = IsolatedArtifactPath.from(request);
+        if (path.isEmpty()) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
 
-        String token = PATH_MATCHER.extractUriTemplateVariables(ArtifactIsolation.ISOLATED_PATH_TEMPLATE_PATTERN, encodedPath).get("token");
-        String encodedArtifactPath = PATH_MATCHER.extractPathWithinPattern(ArtifactIsolation.ISOLATED_PATH_TEMPLATE_PATTERN, encodedPath);
-
-        Optional<GoUserPrincipal> user = tokens.findUser(token).filter(this::isEnabled).filter(u -> u.canViewArtifact(encodedArtifactPath));
+        Optional<GoUserPrincipal> user = findUserAllowedToView(path.get());
         if (user.isEmpty()) {
-            handleInvalidToken(request, response, encodedArtifactPath);
+            handleInvalidToken(request, response, path.get().encodedArtifactPath());
         } else {
             try {
                 SessionUtils.setCurrentUser(user.get());
@@ -76,6 +71,12 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
                 SessionUtils.unsetCurrentUser();
             }
         }
+    }
+
+    private Optional<GoUserPrincipal> findUserAllowedToView(IsolatedArtifactPath path) {
+        return tokens.findUser(path.token())
+            .filter(this::isEnabled)
+            .filter(user -> user.canViewArtifact(path.encodedArtifactPath()));
     }
 
     private boolean isEnabled(GoUserPrincipal user) {
@@ -88,16 +89,11 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
     private static void handleInvalidToken(HttpServletRequest request, HttpServletResponse response, String encodedArtifactPath) throws IOException {
         LOGGER.debug("Token is invalid, expired, or cannot be used to view artifact '{}'.", encodedArtifactPath);
         if (ArtifactIsolation.OPENED_IN_BROWSER.matches(request)) {
-            String query = request.getQueryString();
-            response.sendRedirect(request.getContextPath() + "/files/" + encodedArtifactPath + (query == null ? "" : "?" + query));
+            response.sendRedirect(UriComponentsBuilder.fromPath(request.getContextPath() + "/files/" + encodedArtifactPath)
+                .query(request.getQueryString())
+                .build().toUriString());
         } else {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
         }
-    }
-
-    private static UrlPathHelper encodedPathHelper() {
-        UrlPathHelper helper = new UrlPathHelper();
-        helper.setUrlDecode(false);
-        return helper;
     }
 }
