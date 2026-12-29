@@ -18,6 +18,7 @@ package com.thoughtworks.go.server.web;
 import com.thoughtworks.go.server.domain.Username;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
+import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.SecurityService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Controller;
@@ -44,11 +45,12 @@ public class SpringRoutePipelineAuthorizationInterceptor implements HandlerInter
 
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws IOException {
-        if (SessionUtils.getCurrentUser().isAgent()) {
+        GoUserPrincipal user = SessionUtils.getCurrentUser();
+        if (user.isAgent()) {
             return true;
         }
 
-        Optional<IsolatedArtifactsAuthority> isolatedArtifacts = IsolatedArtifactsAuthority.of(SessionUtils.getCurrentUser());
+        Optional<IsolatedArtifactsAuthority> isolatedArtifacts = IsolatedArtifactsAuthority.of(user);
         if (isolatedArtifacts.isPresent() && !isolatedArtifacts.get().allowsJob(requestedJobLocator(request))) {
             response.sendError(HTTP_FORBIDDEN);
             return false;
@@ -56,7 +58,7 @@ public class SpringRoutePipelineAuthorizationInterceptor implements HandlerInter
 
         String pipelineName = request.getParameter("pipelineName");
         if (pipelineName != null) {
-            Username username = SessionUtils.currentUsername();
+            Username username = user.asUsernameObject();
             if (request.getMethod().equalsIgnoreCase("get")) {
                 if (!securityService.hasViewPermissionForPipeline(username, pipelineName)) {
                     response.sendError(HTTP_FORBIDDEN);
