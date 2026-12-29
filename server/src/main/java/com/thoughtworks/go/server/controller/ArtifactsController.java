@@ -23,7 +23,7 @@ import com.thoughtworks.go.remote.StandardHeaders;
 import com.thoughtworks.go.server.caching.ZipArtifactCache;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.ConfirmationConstraint;
-import com.thoughtworks.go.server.security.JobArtifactsAuthority;
+import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
 import com.thoughtworks.go.server.service.ArtifactsService;
 import com.thoughtworks.go.server.service.ConsoleActivityMonitor;
 import com.thoughtworks.go.server.service.ConsoleService;
@@ -278,7 +278,7 @@ public class ArtifactsController {
     }
 
     private static boolean canViewArtifactsOf(JobIdentifier job) {
-        return JobArtifactsAuthority.of(SessionUtils.getCurrentUser()).map(authority -> authority.allows(job)).orElse(true);
+        return IsolatedArtifactsAuthority.of(SessionUtils.getCurrentUser()).map(authority -> authority.allows(job)).orElse(true);
     }
 
     private static ModelAndView jobNotAccessible() {

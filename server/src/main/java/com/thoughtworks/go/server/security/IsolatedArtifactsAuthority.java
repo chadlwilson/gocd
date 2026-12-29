@@ -22,25 +22,26 @@ import org.springframework.security.core.GrantedAuthority;
 import java.util.Optional;
 
 /**
- * Allows viewing the artifacts of a single job instance, and nothing else.
+ * Allows viewing the artifacts of a single job instance, and nothing else. Only given to requests using a token from
+ * {@link IsolatedArtifactTokens}. Unlike {@link SessionAuthority}, never granted to agents or held in a session.
  */
-public record JobArtifactsAuthority(String jobLocatorUrlSafe) implements GrantedAuthority {
-    public JobArtifactsAuthority(JobIdentifier job) {
+public record IsolatedArtifactsAuthority(String jobLocatorUrlSafe) implements GrantedAuthority {
+    public IsolatedArtifactsAuthority(JobIdentifier job) {
         this(job.buildLocatorUrlSafe());
     }
 
     @Override
     public String getAuthority() {
-        return "ROLE_JOB_ARTIFACTS_VIEWER";
+        return "ISOLATED_ARTIFACTS";
     }
 
     /**
      * @return the authority if this user is restricted to viewing the artifacts of a job, which normal users are not
      */
-    public static Optional<JobArtifactsAuthority> of(GoUserPrincipal user) {
+    public static Optional<IsolatedArtifactsAuthority> of(GoUserPrincipal user) {
         return user.getAuthorities().stream()
-            .filter(JobArtifactsAuthority.class::isInstance)
-            .map(JobArtifactsAuthority.class::cast)
+            .filter(IsolatedArtifactsAuthority.class::isInstance)
+            .map(IsolatedArtifactsAuthority.class::cast)
             .findFirst();
     }
 

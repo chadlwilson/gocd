@@ -20,7 +20,7 @@ import com.thoughtworks.go.domain.User;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
 import com.thoughtworks.go.server.security.SessionAuthority;
-import com.thoughtworks.go.server.security.JobArtifactsAuthority;
+import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.UserService;
 import com.thoughtworks.go.util.SystemEnvironment;
@@ -55,7 +55,7 @@ class IsolatedArtifactTokenFilterTest {
         MockHttpServletRequest request = request(validToken());
         doAnswer(invocation -> {
             assertThat(SessionUtils.getCurrentUser().getUsername()).isEqualTo("bob");
-            assertThat(SessionUtils.getCurrentUser().getAuthorities()).containsExactly(new JobArtifactsAuthority("up42/1/stage/1/job"));
+            assertThat(SessionUtils.getCurrentUser().getAuthorities()).containsExactly(new IsolatedArtifactsAuthority("up42/1/stage/1/job"));
             return null;
         }).when(chain).doFilter(any(), any());
 

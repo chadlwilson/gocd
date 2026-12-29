@@ -17,7 +17,7 @@ package com.thoughtworks.go.server.newsecurity.filters;
 
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
-import com.thoughtworks.go.server.security.JobArtifactsAuthority;
+import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.UserService;
 import com.thoughtworks.go.server.web.ArtifactIsolation;
@@ -77,7 +77,7 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
     private Optional<GoUserPrincipal> findUserAllowedToView(IsolatedArtifactPath path) {
         return tokens.findUser(path.token())
             .filter(this::isEnabled)
-            .filter(user -> JobArtifactsAuthority.of(user).filter(authority -> authority.allows(path.artifactPathUrlSafe())).isPresent());
+            .filter(user -> IsolatedArtifactsAuthority.of(user).filter(authority -> authority.allows(path.artifactPathUrlSafe())).isPresent());
     }
 
     private boolean isEnabled(GoUserPrincipal user) {

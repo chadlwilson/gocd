@@ -19,7 +19,7 @@ import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
 import com.thoughtworks.go.server.security.SessionAuthority;
-import com.thoughtworks.go.server.security.JobArtifactsAuthority;
+import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.util.SystemEnvironment;
 import org.junit.jupiter.api.AfterEach;
@@ -78,14 +78,14 @@ class ArtifactIsolationTest {
         String token = response.getRedirectedUrl().split("/")[3];
         assertThat(tokens.findUser(token)).hasValueSatisfying(user -> {
             assertThat(user.getUsername()).isEqualTo("bob");
-            assertThat(JobArtifactsAuthority.of(user).orElseThrow().allows(job)).isTrue();
+            assertThat(IsolatedArtifactsAuthority.of(user).orElseThrow().allows(job)).isTrue();
         });
     }
 
     @Test
     void shouldServeSandboxedContentOnceTokenIsUsedEvenIfSinceDisabled() throws Exception {
         when(systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)).thenReturn(false);
-        SessionUtils.setCurrentUser(new GoUserPrincipal("bob", "Bob", new JobArtifactsAuthority(job)));
+        SessionUtils.setCurrentUser(new GoUserPrincipal("bob", "Bob", new IsolatedArtifactsAuthority(job)));
 
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/html"))).isEqualTo(SEND_ISOLATED_PAGE);
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf("image/svg+xml"))).isEqualTo(SEND_UNCHANGED);

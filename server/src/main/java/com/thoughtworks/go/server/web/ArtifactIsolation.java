@@ -18,7 +18,7 @@ package com.thoughtworks.go.server.web;
 import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
-import com.thoughtworks.go.server.security.JobArtifactsAuthority;
+import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.util.SystemEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -84,7 +84,7 @@ public class ArtifactIsolation {
 
     Result isolate(HttpServletRequest request, HttpServletResponse response, JobIdentifier job, MediaType type) throws IOException {
         GoUserPrincipal user = SessionUtils.getCurrentUser();
-        boolean alreadyIsolated = JobArtifactsAuthority.of(user).isPresent();
+        boolean alreadyIsolated = IsolatedArtifactsAuthority.of(user).isPresent();
         if (!systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED) && !alreadyIsolated) {
             return Result.SEND_UNCHANGED;
         }

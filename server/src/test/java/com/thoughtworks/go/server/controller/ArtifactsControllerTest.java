@@ -20,7 +20,7 @@ import com.thoughtworks.go.server.caching.ZipArtifactCache;
 import com.thoughtworks.go.server.controller.actions.TextAction;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.SessionAuthority;
-import com.thoughtworks.go.server.security.JobArtifactsAuthority;
+import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.ArtifactsService;
 import com.thoughtworks.go.server.service.ConsoleActivityMonitor;
@@ -132,7 +132,7 @@ public class ArtifactsControllerTest {
         JobIdentifier otherJob = new JobIdentifier("pipeline", 11, "11", "stage", "2", "build");
         when(restfulService.findJob("pipeline", "10", "stage", "2", "build")).thenReturn(ownJob);
         when(restfulService.findJob("pipeline", "11", "stage", "2", "build")).thenReturn(otherJob);
-        SessionUtils.setCurrentUser(new GoUserPrincipal("bob", "Bob", new JobArtifactsAuthority(ownJob)));
+        SessionUtils.setCurrentUser(new GoUserPrincipal("bob", "Bob", new IsolatedArtifactsAuthority(ownJob)));
 
         try {
             assertThat(artifactsController.consoleOutput("pipeline", "10", "stage", "build", "2", 0L).getView()).isInstanceOf(ConsoleOutView.class);
