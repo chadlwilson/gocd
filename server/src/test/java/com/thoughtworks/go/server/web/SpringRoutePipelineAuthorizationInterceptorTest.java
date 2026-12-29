@@ -16,11 +16,15 @@
 package com.thoughtworks.go.server.web;
 
 import com.thoughtworks.go.ClearSingleton;
+import com.thoughtworks.go.domain.JobIdentifier;
+import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
 import com.thoughtworks.go.server.security.SessionAuthority;
 import com.thoughtworks.go.server.service.SecurityService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
@@ -28,6 +32,7 @@ import static com.thoughtworks.go.server.domain.Username.ANONYMOUS;
 import static com.thoughtworks.go.server.newsecurity.SessionUtilsHelper.loginAs;
 import static com.thoughtworks.go.server.newsecurity.SessionUtilsHelper.loginAsAnonymous;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -107,6 +112,22 @@ public class SpringRoutePipelineAuthorizationInterceptorTest {
         request.setMethod("get");
         assertThat(permissionInterceptor.preHandle(request, response, null)).isFalse();
         assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"cruise,1,true,200", "cruise,1,false,403", "cruise,2,true,403", "other,1,true,403", ",,true,403"})
+    public void shouldOnlyAllowIsolatedArtifactsToAccessTheirOwnJobIfUserCanViewPipeline(String pipelineName, String pipelineCounter, boolean canView, int expectedStatus) throws Exception {
+        loginAs(request, "bob", new IsolatedArtifactsAuthority(new JobIdentifier("cruise", 1, "1", "dev stage", "2", "job")));
+        request.setParameter("pipelineName", pipelineName);
+        request.setParameter("pipelineCounter", pipelineCounter);
+        request.setParameter("stageName", "dev stage");
+        request.setParameter("stageCounter", "2");
+        request.setParameter("buildName", "job");
+        request.setMethod("get");
+        when(securityService.hasViewPermissionForPipeline(any(), any())).thenReturn(canView);
+
+        assertThat(permissionInterceptor.preHandle(request, response, null)).isEqualTo(expectedStatus == 200);
+        assertThat(response.getStatus()).isEqualTo(expectedStatus);
     }
 
     private void assumeUserHasViewPermission() {

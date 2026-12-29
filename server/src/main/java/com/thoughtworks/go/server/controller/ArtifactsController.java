@@ -23,7 +23,6 @@ import com.thoughtworks.go.remote.StandardHeaders;
 import com.thoughtworks.go.server.caching.ZipArtifactCache;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.ConfirmationConstraint;
-import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
 import com.thoughtworks.go.server.service.ArtifactsService;
 import com.thoughtworks.go.server.service.ConsoleActivityMonitor;
 import com.thoughtworks.go.server.service.ConsoleService;
@@ -254,9 +253,6 @@ public class ArtifactsController {
 
         try {
             JobIdentifier identifier = restfulService.findJob(pipelineName, pipelineCounter, stageName, stageCounter, buildName);
-            if (!canViewArtifactsOf(identifier)) {
-                return jobNotAccessible();
-            }
             if (jobInstanceService.isJobCompleted(identifier) && !consoleService.doesLogExist(identifier)) {
                 return logsNotFound(identifier);
             }
@@ -277,14 +273,6 @@ public class ArtifactsController {
         return ResponseCodeView.create(HTTP_FORBIDDEN, "Job is not allocated to this agent.");
     }
 
-    private static boolean canViewArtifactsOf(JobIdentifier job) {
-        return IsolatedArtifactsAuthority.of(SessionUtils.getCurrentUser()).map(authority -> authority.allows(job)).orElse(true);
-    }
-
-    private static ModelAndView jobNotAccessible() {
-        return ResponseCodeView.create(HTTP_FORBIDDEN, "This link can only be used to view artifacts of the job it was created for.");
-    }
-
     @ErrorHandler
     public ModelAndView handleError(HttpServletRequest request, HttpServletResponse response, Exception e) {
         LOGGER.error("Error loading artifacts: ", e);
@@ -303,22 +291,18 @@ public class ArtifactsController {
         long before = System.currentTimeMillis();
         ArtifactsView view;
         //Work out the job that we are trying to retrieve
-        JobIdentifier jobIdentifier;
+        JobIdentifier translatedId;
         try {
-            jobIdentifier = restfulService.findJob(pipelineName, counterOrLabel, stageName, stageCounter, buildName);
+            translatedId = restfulService.findJob(pipelineName, counterOrLabel, stageName, stageCounter, buildName);
         } catch (Exception e) {
             return buildNotFound(pipelineName, counterOrLabel, stageName, stageCounter, buildName);
-        }
-
-        if (!canViewArtifactsOf(jobIdentifier)) {
-            return jobNotAccessible();
         }
 
         if (filePath.contains("..")) {
             return FileModelAndView.forbiddenUrl(filePath);
         }
 
-        view = new LocalArtifactsView(folderViewFactory, artifactsService, jobIdentifier, consoleService);
+        view = new LocalArtifactsView(folderViewFactory, artifactsService, translatedId, consoleService);
 
         ModelAndView createdView = view.createView(filePath, sha);
         LOGGER.info("[Artifact Download] Successfully resolved '{}' for '{}/{}/{}/{}/{}'. It took: {} ms", filePath, pipelineName, counterOrLabel, stageName, stageCounter, buildName, System.currentTimeMillis() - before);

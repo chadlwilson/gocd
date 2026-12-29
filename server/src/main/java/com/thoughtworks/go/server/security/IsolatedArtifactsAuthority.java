@@ -17,6 +17,7 @@ package com.thoughtworks.go.server.security;
 
 import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
+import com.thoughtworks.go.util.UriEncodingUtil;
 import org.springframework.security.core.GrantedAuthority;
 
 import java.util.Optional;
@@ -45,8 +46,8 @@ public record IsolatedArtifactsAuthority(String jobLocatorUrlSafe) implements Gr
             .findFirst();
     }
 
-    public boolean allows(JobIdentifier job) {
-        return jobLocatorUrlSafe.equals(job.buildLocatorUrlSafe());
+    public boolean allowsJob(String jobLocator) {
+        return jobLocatorUrlSafe.equals(UriEncodingUtil.encodePathPartial(jobLocator));
     }
 
     public boolean allows(String artifactPathUrlSafe) {
