@@ -27,7 +27,6 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static java.nio.charset.StandardCharsets.ISO_8859_1;
-import static java.nio.charset.StandardCharsets.US_ASCII;
 
 /**
  * Adds a script to the start of the head of HTML artifacts, so that they work better when isolated. If there is no head,
@@ -55,7 +54,7 @@ class IsolatedArtifactHtmlPage {
 
             OutputStream out = response.getOutputStream();
             if (insertAfter.isPresent()) {
-                byte[] script = "<script src=\"%s\"></script>".formatted(scriptUrl).getBytes(US_ASCII);
+                byte[] script = "<script src=\"%s\"></script>".formatted(scriptUrl).getBytes(ISO_8859_1);
                 response.setContentLengthLong(page.length() + script.length);
                 out.write(input.readNBytes(insertAfter.get().end()));
                 out.write(script);
