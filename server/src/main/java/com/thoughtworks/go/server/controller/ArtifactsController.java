@@ -277,7 +277,7 @@ public class ArtifactsController {
     }
 
     private static ModelAndView jobNotAccessible() {
-        return ResponseCodeView.create(HTTP_FORBIDDEN, "Artifacts of this job cannot be accessed from another job's artifacts.");
+        return ResponseCodeView.create(HTTP_FORBIDDEN, "This link can only be used to view artifacts of the job it was created for.");
     }
 
     @ErrorHandler
