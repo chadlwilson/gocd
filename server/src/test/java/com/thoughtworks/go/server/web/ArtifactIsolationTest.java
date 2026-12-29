@@ -70,7 +70,7 @@ class ArtifactIsolationTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"text/html", "text/html;charset=utf-8", "application/xhtml+xml", "image/svg+xml", "application/xml"})
+    @ValueSource(strings = {"text/html", "text/html;charset=utf-8", "application/xhtml+xml", "image/svg+xml"})
     void shouldRedirectBrowsersToPathWithToken(String mimeType) throws Exception {
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf(mimeType))).isEqualTo(REDIRECTED);
         assertThat(response.getRedirectedUrl()).matches("/go/isolated/[0-9a-f]{32}/files/up42/1/stage/1/job/a%20b/index\\.html\\?x=y");

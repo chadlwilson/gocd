@@ -70,9 +70,7 @@ public class ArtifactIsolation {
 
     private static final List<MediaType> TYPES_WHICH_CAN_LOAD_OTHER_ARTIFACTS = List.of(
         MediaType.TEXT_HTML,
-        MediaType.TEXT_XML,
-        MediaType.APPLICATION_XML,
-        MediaType.valueOf("application/*+xml"),
+        MediaType.APPLICATION_XHTML_XML,
         MediaType.valueOf("image/svg+xml")
     );
 
@@ -91,7 +89,7 @@ public class ArtifactIsolation {
 
     Result isolate(HttpServletRequest request, HttpServletResponse response, JobIdentifier job, MediaType type) throws IOException {
         GoUserPrincipal user = SessionUtils.getCurrentUser();
-        if (!user.isRestrictedToJobArtifacts() && !systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)) {
+        if (!systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED) && !user.isRestrictedToJobArtifacts()) {
             return Result.SEND_UNCHANGED;
         }
 
