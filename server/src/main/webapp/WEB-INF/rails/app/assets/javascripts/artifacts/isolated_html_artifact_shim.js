@@ -60,9 +60,10 @@
   document.currentScript.remove();
 })();
 
-// GoCD cannot see the height of isolated pages within job tabs, so tell it. See _customized.ftlh.
+// GoCD cannot see the height of isolated pages within job tabs, so tell it. Does nothing elsewhere, including in frames
+// within the page itself, as only the frame created by _customized.ftlh has this name.
 (function () {
-  if (window.parent === window) {
+  if (window.name !== "isolated-artifact-tab") {
     return;
   }
 

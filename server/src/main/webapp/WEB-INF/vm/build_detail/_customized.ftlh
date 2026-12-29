@@ -25,7 +25,7 @@ window["${_customized_name_tab_content}_callback"] = function() {
     if ((contentElement.html() || "").includes("iframe")) {
         return;
     }
-    const iframe = '<iframe src="${_customized_path_restful_url}" frameborder="0"></iframe>';
+    const iframe = '<iframe name="isolated-artifact-tab" src="${_customized_path_restful_url}" frameborder="0"></iframe>';
     contentElement.html('<div><a href="${_customized_path_restful_url}">Download ${customized_name}</a></div>' + iframe);
     contentElement.show();
 
