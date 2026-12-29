@@ -48,7 +48,7 @@ public record JobArtifactsAuthority(String jobLocatorUrlSafe) implements Granted
         return jobLocatorUrlSafe.equals(job.buildLocatorUrlSafe());
     }
 
-    public boolean allows(String encodedArtifactPath) {
-        return encodedArtifactPath.startsWith(jobLocatorUrlSafe + "/");
+    public boolean allows(String artifactPathUrlSafe) {
+        return artifactPathUrlSafe.startsWith(jobLocatorUrlSafe + "/");
     }
 }

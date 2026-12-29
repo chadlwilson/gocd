@@ -106,7 +106,7 @@ public class ArtifactIsolation {
 
     private static String isolatedLocation(HttpServletRequest request, JobIdentifier job, String token) {
         IsolatedArtifactPath path = new IsolatedArtifactPath(token, job.artifactLocatorUrlSafe(request.getParameter("filePath")));
-        return UriComponentsBuilder.fromPath(request.getContextPath() + path.toEncodedPath())
+        return UriComponentsBuilder.fromPath(request.getContextPath() + path.toPathUrlSafe())
             .query((String) request.getAttribute(RequestDispatcher.FORWARD_QUERY_STRING))
             .build().toUriString();
     }

@@ -25,28 +25,28 @@ import java.util.Optional;
 /**
  * Path used to view an artifact using a token. The artifact's path is always kept URL encoded, exactly as requested.
  */
-public record IsolatedArtifactPath(String token, String encodedArtifactPath) {
+public record IsolatedArtifactPath(String token, String artifactPathUrlSafe) {
     private static final String TEMPLATE = "/isolated/{token}/files/";
     public static final String PATTERN = TEMPLATE + "**";
 
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
-    private static final UrlPathHelper ENCODED_PATH_HELPER = encodedPathHelper();
+    private static final UrlPathHelper URL_SAFE_PATH_HELPER = urlSafePathHelper();
 
     public static Optional<IsolatedArtifactPath> from(HttpServletRequest request) {
-        String encodedPath = ENCODED_PATH_HELPER.getPathWithinApplication(request);
-        if (!PATH_MATCHER.match(PATTERN, encodedPath)) {
+        String pathUrlSafe = URL_SAFE_PATH_HELPER.getPathWithinApplication(request);
+        if (!PATH_MATCHER.match(PATTERN, pathUrlSafe)) {
             return Optional.empty();
         }
         return Optional.of(new IsolatedArtifactPath(
-            PATH_MATCHER.extractUriTemplateVariables(PATTERN, encodedPath).get("token"),
-            PATH_MATCHER.extractPathWithinPattern(PATTERN, encodedPath)));
+            PATH_MATCHER.extractUriTemplateVariables(PATTERN, pathUrlSafe).get("token"),
+            PATH_MATCHER.extractPathWithinPattern(PATTERN, pathUrlSafe)));
     }
 
-    String toEncodedPath() {
-        return UriComponentsBuilder.fromPath(TEMPLATE).buildAndExpand(token).toUriString() + encodedArtifactPath;
+    String toPathUrlSafe() {
+        return UriComponentsBuilder.fromPath(TEMPLATE).buildAndExpand(token).toUriString() + artifactPathUrlSafe;
     }
 
-    private static UrlPathHelper encodedPathHelper() {
+    private static UrlPathHelper urlSafePathHelper() {
         UrlPathHelper helper = new UrlPathHelper();
         helper.setUrlDecode(false);
         return helper;

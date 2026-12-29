@@ -63,7 +63,7 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
 
         Optional<GoUserPrincipal> user = findUserAllowedToView(path.get());
         if (user.isEmpty()) {
-            handleInvalidToken(request, response, path.get().encodedArtifactPath());
+            handleInvalidToken(request, response, path.get().artifactPathUrlSafe());
         } else {
             try {
                 SessionUtils.setCurrentUser(user.get());
@@ -77,7 +77,7 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
     private Optional<GoUserPrincipal> findUserAllowedToView(IsolatedArtifactPath path) {
         return tokens.findUser(path.token())
             .filter(this::isEnabled)
-            .filter(user -> JobArtifactsAuthority.of(user).filter(authority -> authority.allows(path.encodedArtifactPath())).isPresent());
+            .filter(user -> JobArtifactsAuthority.of(user).filter(authority -> authority.allows(path.artifactPathUrlSafe())).isPresent());
     }
 
     private boolean isEnabled(GoUserPrincipal user) {
@@ -87,10 +87,10 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
     /**
      * Users opening links are sent to the same artifact without the token, to view it as themselves after logging in if necessary
      */
-    private static void handleInvalidToken(HttpServletRequest request, HttpServletResponse response, String encodedArtifactPath) throws IOException {
-        LOGGER.debug("Token is invalid, expired, or cannot be used to view artifact '{}'.", encodedArtifactPath);
+    private static void handleInvalidToken(HttpServletRequest request, HttpServletResponse response, String artifactPathUrlSafe) throws IOException {
+        LOGGER.debug("Token is invalid, expired, or cannot be used to view artifact '{}'.", artifactPathUrlSafe);
         if (ArtifactIsolation.OPENED_IN_BROWSER.matches(request)) {
-            response.sendRedirect(UriComponentsBuilder.fromPath(request.getContextPath() + "/files/" + encodedArtifactPath)
+            response.sendRedirect(UriComponentsBuilder.fromPath(request.getContextPath() + "/files/" + artifactPathUrlSafe)
                 .query(request.getQueryString())
                 .build().toUriString());
         } else {
