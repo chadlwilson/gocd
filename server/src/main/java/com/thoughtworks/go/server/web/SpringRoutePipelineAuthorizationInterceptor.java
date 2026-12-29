@@ -15,7 +15,6 @@
  */
 package com.thoughtworks.go.server.web;
 
-import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.domain.Username;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.IsolatedArtifactsAuthority;
@@ -30,6 +29,8 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.util.Optional;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import static java.net.HttpURLConnection.HTTP_FORBIDDEN;
 
@@ -50,7 +51,7 @@ public class SpringRoutePipelineAuthorizationInterceptor implements HandlerInter
         }
 
         Optional<IsolatedArtifactsAuthority> isolatedArtifacts = IsolatedArtifactsAuthority.of(user);
-        if (isolatedArtifacts.isPresent() && !allowsRequestedJob(isolatedArtifacts.get(), request)) {
+        if (isolatedArtifacts.isPresent() && !isolatedArtifacts.get().allowsJob(requestedJobLocator(request))) {
             response.sendError(HTTP_FORBIDDEN);
             return false;
         }
@@ -81,19 +82,10 @@ public class SpringRoutePipelineAuthorizationInterceptor implements HandlerInter
         return true;
     }
 
-    private static boolean allowsRequestedJob(IsolatedArtifactsAuthority isolatedArtifacts, HttpServletRequest request) {
-        try {
-            return isolatedArtifacts.allows(new JobIdentifier(
-                request.getParameter("pipelineName"),
-                Integer.parseInt(request.getParameter("pipelineCounter")),
-                null,
-                request.getParameter("stageName"),
-                request.getParameter("stageCounter"),
-                request.getParameter("buildName")
-            ));
-        } catch (NumberFormatException e) {
-            return false;
-        }
+    private static String requestedJobLocator(HttpServletRequest request) {
+        return Stream.of("pipelineName", "pipelineCounter", "stageName", "stageCounter", "buildName")
+            .map(request::getParameter)
+            .collect(Collectors.joining("/"));
     }
 
     @Override
