@@ -23,10 +23,7 @@ import com.thoughtworks.go.util.SystemEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
-import org.springframework.security.web.util.matcher.AndRequestMatcher;
 import org.springframework.security.web.util.matcher.MediaTypeRequestMatcher;
-import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
-import org.springframework.security.web.util.matcher.RequestHeaderRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.stereotype.Component;
 import org.springframework.web.accept.HeaderContentNegotiationStrategy;
@@ -48,13 +45,13 @@ public class ArtifactIsolation {
     private static final String ISOLATED_PATH_TEMPLATE = "/isolated/{token}/files/";
     public static final String ISOLATED_PATH_TEMPLATE_PATTERN = ISOLATED_PATH_TEMPLATE + "**";
 
+    private static final RequestMatcher ACCEPTS_HTML_EXPLICITLY = acceptsHtmlExplicitly();
+
     /**
      * Matches users opening links or frames, as opposed to API clients or scripts, stylesheets etc being loaded by a page.
      */
-    public static final RequestMatcher OPENED_IN_BROWSER = new AndRequestMatcher(
-        acceptsHtmlExplicitly(),
-        new NegatedRequestMatcher(new RequestHeaderRequestMatcher(HttpHeaders.AUTHORIZATION))
-    );
+    public static final RequestMatcher OPENED_IN_BROWSER = request ->
+        request.getHeader(HttpHeaders.AUTHORIZATION) == null && ACCEPTS_HTML_EXPLICITLY.matches(request);
 
     // allow-same-origin must never be added, as it would allow artifacts to act as the user viewing them
     private static final String CONTENT_SECURITY_POLICY_SANDBOX = String.join(" ", List.of(
