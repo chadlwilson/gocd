@@ -38,18 +38,15 @@ public class MainFilterChain extends FilterChainProxy {
     private static final RequestRejectedExceptionHandler REQUEST_REJECTED_EXCEPTION_HANDLER = new RequestRejectedExceptionHandler();
 
     @Autowired
-    public MainFilterChain(IsolatedArtifactsFilterChain isolatedArtifactsFilterChain,
-                           BackupFilter backupFilter,
+    public MainFilterChain(BackupFilter backupFilter,
                            ModeAwareFilter modeAwareFilter,
+                           IsolatedTokenBasedFilterChain isolatedTokenBasedFilterChain,
                            DefaultSessionBasedFilterChain defaultSessionBasedFilterChain
                            ) {
 
         super(FilterChainBuilder.newInstance()
-                .addFilterChain("/isolated/**", isolatedArtifactsFilterChain)
-                .addFilterChain("/**",
-                        backupFilter,
-                        modeAwareFilter,
-                        defaultSessionBasedFilterChain)
+                .addFilterChain("/isolated/**", backupFilter, modeAwareFilter, isolatedTokenBasedFilterChain)
+                .addFilterChain("/**", backupFilter, modeAwareFilter, defaultSessionBasedFilterChain)
                 .build());
     }
 

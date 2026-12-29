@@ -17,8 +17,6 @@ package com.thoughtworks.go.server.newsecurity.filterchains;
 
 import com.thoughtworks.go.server.newsecurity.filters.IsolatedArtifactTokenFilter;
 import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
-import com.thoughtworks.go.server.service.BackupService;
-import com.thoughtworks.go.server.web.BackupFilter;
 import com.thoughtworks.go.util.SystemEnvironment;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -28,11 +26,9 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.mock;
 
-class IsolatedArtifactsFilterChainTest {
-    private final IsolatedArtifactsFilterChain filterChain = new IsolatedArtifactsFilterChain(
-        new BackupFilter(mock(BackupService.class)),
+class IsolatedTokenBasedFilterChainTest {
+    private final IsolatedTokenBasedFilterChain filterChain = new IsolatedTokenBasedFilterChain(
         new IsolatedArtifactTokenFilter(new IsolatedArtifactTokens(new SystemEnvironment()), null));
     private final MockHttpServletResponse response = new MockHttpServletResponse();
     private final MockFilterChain chain = new MockFilterChain();
