@@ -68,7 +68,7 @@ public class FileView implements View, ServletContextAware {
 
     private void handleFile(File file, HttpServletResponse response) throws IOException {
         String filename = file.getName();
-        seContentType(response, filename);
+        setContentType(response, filename);
         setHeaders(response, filename);
         setContentLength(file, response);
         setOutput(file, response);
@@ -92,7 +92,7 @@ public class FileView implements View, ServletContextAware {
         }
     }
 
-    private void seContentType(HttpServletResponse response, String filename) {
+    private void setContentType(HttpServletResponse response, String filename) {
         response.setContentType(getMimeType(filename));
     }
 
@@ -116,7 +116,7 @@ public class FileView implements View, ServletContextAware {
     }
 
     private void sendIsolatedPage(File file, HttpServletRequest request, HttpServletResponse response) throws IOException {
-        seContentType(response, file.getName());
+        setContentType(response, file.getName());
         String scriptUrl = request.getContextPath() + "/" + railsAssetsService.getAssetPath(IsolatedArtifactHtmlPage.SCRIPT);
         IsolatedArtifactHtmlPage.send(file, scriptUrl, response);
     }

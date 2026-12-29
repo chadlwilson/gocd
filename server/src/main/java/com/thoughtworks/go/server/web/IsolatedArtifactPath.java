@@ -34,12 +34,11 @@ public record IsolatedArtifactPath(String token, String artifactPathUrlSafe) {
 
     public static Optional<IsolatedArtifactPath> from(HttpServletRequest request) {
         String pathUrlSafe = URL_SAFE_PATH_HELPER.getPathWithinApplication(request);
-        if (!PATH_MATCHER.match(PATTERN, pathUrlSafe)) {
-            return Optional.empty();
-        }
-        return Optional.of(new IsolatedArtifactPath(
-            PATH_MATCHER.extractUriTemplateVariables(PATTERN, pathUrlSafe).get("token"),
-            PATH_MATCHER.extractPathWithinPattern(PATTERN, pathUrlSafe)));
+        return PATH_MATCHER.match(PATTERN, pathUrlSafe)
+            ? Optional.of(new IsolatedArtifactPath(
+                PATH_MATCHER.extractUriTemplateVariables(PATTERN, pathUrlSafe).get("token"),
+                PATH_MATCHER.extractPathWithinPattern(PATTERN, pathUrlSafe)))
+            : Optional.empty();
     }
 
     String toPathUrlSafe() {
