@@ -78,14 +78,14 @@ class ArtifactIsolationTest {
         String token = response.getRedirectedUrl().split("/")[3];
         assertThat(tokens.findUser(token)).hasValueSatisfying(user -> {
             assertThat(user.getUsername()).isEqualTo("bob");
-            assertThat(user.canViewArtifact("up42/1/stage/1/job/a%20b/index.html")).isTrue();
+            assertThat(JobArtifactsAuthority.of(user).orElseThrow().allows(job)).isTrue();
         });
     }
 
     @Test
     void shouldServeSandboxedContentOnceTokenIsUsedEvenIfSinceDisabled() throws Exception {
         when(systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED)).thenReturn(false);
-        SessionUtils.setCurrentUser(SessionUtils.getCurrentUser().restrictedTo(new JobArtifactsAuthority(job)));
+        SessionUtils.setCurrentUser(new GoUserPrincipal("bob", "Bob", new JobArtifactsAuthority(job)));
 
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf("text/html"))).isEqualTo(SEND_ISOLATED_PAGE);
         assertThat(isolation.isolate(request, response, job, MediaType.valueOf("image/svg+xml"))).isEqualTo(SEND_UNCHANGED);

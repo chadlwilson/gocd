@@ -18,6 +18,7 @@ package com.thoughtworks.go.server.web;
 import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
+import com.thoughtworks.go.server.security.JobArtifactsAuthority;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.util.SystemEnvironment;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -83,7 +84,8 @@ public class ArtifactIsolation {
 
     Result isolate(HttpServletRequest request, HttpServletResponse response, JobIdentifier job, MediaType type) throws IOException {
         GoUserPrincipal user = SessionUtils.getCurrentUser();
-        if (!systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED) && !user.isRestrictedToJobArtifacts()) {
+        boolean alreadyIsolated = JobArtifactsAuthority.of(user).isPresent();
+        if (!systemEnvironment.get(SystemEnvironment.ARTIFACT_ISOLATION_ENABLED) && !alreadyIsolated) {
             return Result.SEND_UNCHANGED;
         }
 
@@ -91,7 +93,7 @@ public class ArtifactIsolation {
         // Browsers refuse to navigate to sandboxed documents with any other policy
         response.setHeader("Cross-Origin-Opener-Policy", "unsafe-none");
 
-        if (user.isRestrictedToJobArtifacts()) {
+        if (alreadyIsolated) {
             return MediaType.TEXT_HTML.includes(type) ? Result.SEND_ISOLATED_PAGE : Result.SEND_UNCHANGED;
         }
 

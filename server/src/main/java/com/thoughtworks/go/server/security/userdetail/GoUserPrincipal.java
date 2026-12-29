@@ -15,10 +15,8 @@
  */
 package com.thoughtworks.go.server.security.userdetail;
 
-import com.thoughtworks.go.domain.JobIdentifier;
 import com.thoughtworks.go.server.domain.Username;
 import com.thoughtworks.go.server.security.SessionAuthority;
-import com.thoughtworks.go.server.security.JobArtifactsAuthority;
 import org.apache.commons.collections4.SetUtils;
 import org.springframework.security.core.GrantedAuthority;
 
@@ -33,13 +31,6 @@ public class GoUserPrincipal {
 
     public static GoUserPrincipal forAgent(String uuid) {
         return new GoUserPrincipal("_go_agent_" + uuid, "", SessionAuthority.ROLE_AGENT);
-    }
-
-    /**
-     * @return this user, but without any authority other than to view these artifacts
-     */
-    public GoUserPrincipal restrictedTo(JobArtifactsAuthority authority) {
-        return new GoUserPrincipal(getUsername(), displayName, authority);
     }
 
     public GoUserPrincipal(String username, String displayName, GrantedAuthority... authorities) {
@@ -74,18 +65,6 @@ public class GoUserPrincipal {
 
     public boolean isAgent() {
         return authorities.contains(SessionAuthority.ROLE_AGENT);
-    }
-
-    public boolean isRestrictedToJobArtifacts() {
-        return authorities.stream().anyMatch(JobArtifactsAuthority.class::isInstance);
-    }
-
-    public boolean canViewArtifactsOf(JobIdentifier job) {
-        return !isRestrictedToJobArtifacts() || authorities.contains(new JobArtifactsAuthority(job));
-    }
-
-    public boolean canViewArtifact(String encodedArtifactPath) {
-        return authorities.stream().anyMatch(a -> a instanceof JobArtifactsAuthority artifacts && artifacts.allows(encodedArtifactPath));
     }
 
     @Override

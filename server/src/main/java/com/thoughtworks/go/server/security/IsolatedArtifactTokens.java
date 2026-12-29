@@ -52,10 +52,14 @@ public class IsolatedArtifactTokens {
      * @return a token valid from now until the expiry, which is the same as any still valid for this user and job
      */
     public String issue(GoUserPrincipal user, JobIdentifier job) {
-        GoUserPrincipal restrictedUser = user.restrictedTo(new JobArtifactsAuthority(job));
-        String token = userToToken.compute(restrictedUser, (u, existing) -> existing == null ? CryptoUtils.secureRandomHex(16) : existing);
+        GoUserPrincipal restrictedUser = new GoUserPrincipal(user.getUsername(), user.getDisplayName(), new JobArtifactsAuthority(job));
+        String token = getOrCreateToken(restrictedUser);
         tokenToUser.put(token, restrictedUser);
         return token;
+    }
+
+    private String getOrCreateToken(GoUserPrincipal restrictedUser) {
+        return userToToken.compute(restrictedUser, (user, existing) -> existing == null ? CryptoUtils.secureRandomHex(16) : existing);
     }
 
     public Optional<GoUserPrincipal> findUser(String token) {

@@ -23,6 +23,7 @@ import com.thoughtworks.go.remote.StandardHeaders;
 import com.thoughtworks.go.server.caching.ZipArtifactCache;
 import com.thoughtworks.go.server.newsecurity.utils.SessionUtils;
 import com.thoughtworks.go.server.security.ConfirmationConstraint;
+import com.thoughtworks.go.server.security.JobArtifactsAuthority;
 import com.thoughtworks.go.server.service.ArtifactsService;
 import com.thoughtworks.go.server.service.ConsoleActivityMonitor;
 import com.thoughtworks.go.server.service.ConsoleService;
@@ -253,7 +254,7 @@ public class ArtifactsController {
 
         try {
             JobIdentifier identifier = restfulService.findJob(pipelineName, pipelineCounter, stageName, stageCounter, buildName);
-            if (!SessionUtils.getCurrentUser().canViewArtifactsOf(identifier)) {
+            if (!canViewArtifactsOf(identifier)) {
                 return jobNotAccessible();
             }
             if (jobInstanceService.isJobCompleted(identifier) && !consoleService.doesLogExist(identifier)) {
@@ -274,6 +275,10 @@ public class ArtifactsController {
     private static ModelAndView jobNotAllocatedToAgent(JobIdentifier jobIdentifier) {
         LOGGER.warn("[Artifacts Upload] Rejected write by an agent to job [{}] that is not allocated to it", jobIdentifier);
         return ResponseCodeView.create(HTTP_FORBIDDEN, "Job is not allocated to this agent.");
+    }
+
+    private static boolean canViewArtifactsOf(JobIdentifier job) {
+        return JobArtifactsAuthority.of(SessionUtils.getCurrentUser()).map(authority -> authority.allows(job)).orElse(true);
     }
 
     private static ModelAndView jobNotAccessible() {
@@ -305,7 +310,7 @@ public class ArtifactsController {
             return buildNotFound(pipelineName, counterOrLabel, stageName, stageCounter, buildName);
         }
 
-        if (!SessionUtils.getCurrentUser().canViewArtifactsOf(jobIdentifier)) {
+        if (!canViewArtifactsOf(jobIdentifier)) {
             return jobNotAccessible();
         }
 

@@ -16,7 +16,10 @@
 package com.thoughtworks.go.server.security;
 
 import com.thoughtworks.go.domain.JobIdentifier;
+import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import org.springframework.security.core.GrantedAuthority;
+
+import java.util.Optional;
 
 /**
  * Allows viewing the artifacts of a single job instance, and nothing else.
@@ -29,6 +32,20 @@ public record JobArtifactsAuthority(String jobLocatorUrlSafe) implements Granted
     @Override
     public String getAuthority() {
         return "ROLE_JOB_ARTIFACTS_VIEWER";
+    }
+
+    /**
+     * @return the authority if this user is restricted to viewing the artifacts of a job, which normal users are not
+     */
+    public static Optional<JobArtifactsAuthority> of(GoUserPrincipal user) {
+        return user.getAuthorities().stream()
+            .filter(JobArtifactsAuthority.class::isInstance)
+            .map(JobArtifactsAuthority.class::cast)
+            .findFirst();
+    }
+
+    public boolean allows(JobIdentifier job) {
+        return jobLocatorUrlSafe.equals(job.buildLocatorUrlSafe());
     }
 
     public boolean allows(String encodedArtifactPath) {
