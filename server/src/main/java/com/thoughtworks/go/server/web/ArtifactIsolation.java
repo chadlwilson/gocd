@@ -59,12 +59,12 @@ public class ArtifactIsolation {
     // allow-same-origin must never be added, as it would allow artifacts to act as the user viewing them
     private static final String CONTENT_SECURITY_POLICY_SANDBOX = String.join(" ", List.of(
         "sandbox",
-        "allow-scripts", // most reports need scripts to display or filter their content
-        "allow-forms", // search and filter controls within reports
-        "allow-modals", // alert(), confirm() and print()
-        "allow-downloads", // links to other artifacts, and content exported by reports
-        "allow-popups", // links which open in a new tab
-        "allow-popups-to-escape-sandbox", // so that other sites opened in a new tab work normally
+        "allow-scripts",                          // most reports need scripts to display or filter their content
+        "allow-forms",                            // search and filter controls within reports
+        "allow-modals",                           // alert(), confirm() and print()
+        "allow-downloads",                        // links to other artifacts, and content exported by reports
+        "allow-popups",                           // links which open in a new tab
+        "allow-popups-to-escape-sandbox",         // so that other sites opened in a new tab work normally
         "allow-top-navigation-by-user-activation" // links which replace the entire page when clicked, e.g. to escape frames
     ));
 
