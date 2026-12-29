@@ -20,7 +20,6 @@ import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.UserService;
 import com.thoughtworks.go.server.web.ArtifactIsolation;
-import com.thoughtworks.go.util.UriEncodingUtil;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
@@ -41,6 +40,7 @@ import java.util.Optional;
 @Component
 public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
+    private static final UrlPathHelper ENCODED_PATH_HELPER = encodedPathHelper();
 
     private final IsolatedArtifactTokens tokens;
     private final UserService userService;
@@ -53,15 +53,18 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
-        String path = UrlPathHelper.defaultInstance.getPathWithinApplication(request);
-        String token = PATH_MATCHER.extractUriTemplateVariables(ArtifactIsolation.ISOLATED_PATH_PATTERN, path).get("token");
-        String artifactPath = PATH_MATCHER.extractPathWithinPattern(ArtifactIsolation.ISOLATED_PATH_PATTERN, path);
-
-        Optional<GoUserPrincipal> user = tokens.findUser(token).filter(this::isEnabled);
-        if (user.isEmpty()) {
-            handleInvalidToken(request, response, artifactPath);
-        } else if (!user.get().canViewArtifact(artifactPath)) {
+        String encodedPath = ENCODED_PATH_HELPER.getPathWithinApplication(request);
+        if (!PATH_MATCHER.match(ArtifactIsolation.ISOLATED_PATH_PATTERN, encodedPath)) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
+            return;
+        }
+
+        String token = PATH_MATCHER.extractUriTemplateVariables(ArtifactIsolation.ISOLATED_PATH_PATTERN, encodedPath).get("token");
+        String encodedArtifactPath = PATH_MATCHER.extractPathWithinPattern(ArtifactIsolation.ISOLATED_PATH_PATTERN, encodedPath);
+
+        Optional<GoUserPrincipal> user = tokens.findUser(token).filter(this::isEnabled).filter(u -> u.canViewArtifact(encodedArtifactPath));
+        if (user.isEmpty()) {
+            handleInvalidToken(request, response, encodedArtifactPath);
         } else {
             try {
                 SessionUtils.setCurrentUser(user.get());
@@ -76,12 +79,21 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
         return userService.findUserByName(user.getUsername()).isEnabled();
     }
 
-    private static void handleInvalidToken(HttpServletRequest request, HttpServletResponse response, String artifactPath) throws IOException {
+    /**
+     * Users opening links are sent to the same artifact without the token, to view it as themselves after logging in if necessary
+     */
+    private static void handleInvalidToken(HttpServletRequest request, HttpServletResponse response, String encodedArtifactPath) throws IOException {
         if (ArtifactIsolation.OPENED_IN_BROWSER.matches(request)) {
             String query = request.getQueryString();
-            response.sendRedirect(request.getContextPath() + "/files/" + UriEncodingUtil.encodePathPartial(artifactPath) + (query == null ? "" : "?" + query));
+            response.sendRedirect(request.getContextPath() + "/files/" + encodedArtifactPath + (query == null ? "" : "?" + query));
         } else {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
         }
+    }
+
+    private static UrlPathHelper encodedPathHelper() {
+        UrlPathHelper helper = new UrlPathHelper();
+        helper.setUrlDecode(false);
+        return helper;
     }
 }

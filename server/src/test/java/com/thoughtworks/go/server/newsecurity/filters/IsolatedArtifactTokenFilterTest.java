@@ -67,7 +67,7 @@ class IsolatedArtifactTokenFilterTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/files/up42/2/stage/1/job/index.html", "/files/up42/1/stage/1/job2/index.html", "/files/up42/latest/stage/1/job/index.html", "/files/up42/1/stage/1/job"})
+    @ValueSource(strings = {"/files/up42/2/stage/1/job/index.html", "/files/up42/1/stage/1/job2/index.html", "/files/up42/latest/stage/1/job/index.html", "/files/up42/1/stage/1/job", "/%66iles/up42/1/stage/1/job/index.html"})
     void shouldDenyArtifactsOfOtherJobs(String path) throws Exception {
         filter.doFilter(request(validToken(), path), response, chain);
 
@@ -102,7 +102,18 @@ class IsolatedArtifactTokenFilterTest {
 
         filter.doFilter(request, response, chain);
 
-        assertThat(response.getRedirectedUrl()).isEqualTo("/go/files/up42/1/stage/1/job/a%20b/index.html?x=y");
+        assertThat(response.getRedirectedUrl()).isEqualTo("/go/files/up42/1/stage/1/job/a%20b/%C3%BC%2B.html?x=y");
+        verifyNoInteractions(chain);
+    }
+
+    @Test
+    void shouldRedirectBrowsersOpeningArtifactsOfOtherJobsToAuthenticateAgain() throws Exception {
+        MockHttpServletRequest request = request(validToken(), "/files/up42/2/stage/1/job/index.html");
+        request.addHeader("Accept", "text/html");
+
+        filter.doFilter(request, response, chain);
+
+        assertThat(response.getRedirectedUrl()).isEqualTo("/go/files/up42/2/stage/1/job/index.html");
         verifyNoInteractions(chain);
     }
 
@@ -111,13 +122,12 @@ class IsolatedArtifactTokenFilterTest {
     }
 
     private static MockHttpServletRequest request(String token) {
-        return request(token, "/files/up42/1/stage/1/job/a b/index.html");
+        return request(token, "/files/up42/1/stage/1/job/a%20b/%C3%BC%2B.html");
     }
 
     private static MockHttpServletRequest request(String token, String path) {
         MockHttpServletRequest request = new MockHttpServletRequest("GET", "/go/isolated/" + token + path);
         request.setContextPath("/go");
-        request.setServletPath("/isolated/" + token + path);
         return request;
     }
 }

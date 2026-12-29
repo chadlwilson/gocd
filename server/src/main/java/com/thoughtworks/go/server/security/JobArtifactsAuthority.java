@@ -21,7 +21,7 @@ import org.springframework.security.core.GrantedAuthority;
 /**
  * Allows viewing the artifacts of a single job instance, and nothing else.
  */
-public record JobArtifactsAuthority(String jobLocator) implements GrantedAuthority {
+public record JobArtifactsAuthority(String jobLocatorUrlSafe) implements GrantedAuthority {
     public JobArtifactsAuthority(JobIdentifier job) {
         this(job.buildLocatorUrlSafe());
     }
@@ -31,7 +31,7 @@ public record JobArtifactsAuthority(String jobLocator) implements GrantedAuthori
         return "ROLE_JOB_ARTIFACTS_VIEWER";
     }
 
-    public boolean allows(String artifactPath) {
-        return artifactPath.startsWith(jobLocator + "/");
+    public boolean allows(String encodedArtifactPath) {
+        return encodedArtifactPath.startsWith(jobLocatorUrlSafe + "/");
     }
 }

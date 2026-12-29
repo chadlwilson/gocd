@@ -78,7 +78,7 @@ class ArtifactIsolationTest {
         String token = response.getRedirectedUrl().split("/")[3];
         assertThat(tokens.findUser(token)).hasValueSatisfying(user -> {
             assertThat(user.getUsername()).isEqualTo("bob");
-            assertThat(user.canViewArtifact("up42/1/stage/1/job/a b/index.html")).isTrue();
+            assertThat(user.canViewArtifact("up42/1/stage/1/job/a%20b/index.html")).isTrue();
         });
     }
 

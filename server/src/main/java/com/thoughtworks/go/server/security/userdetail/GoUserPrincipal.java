@@ -84,8 +84,8 @@ public class GoUserPrincipal {
         return !isRestrictedToJobArtifacts() || authorities.contains(new JobArtifactsAuthority(job));
     }
 
-    public boolean canViewArtifact(String artifactPath) {
-        return authorities.stream().anyMatch(a -> a instanceof JobArtifactsAuthority artifacts && artifacts.allows(artifactPath));
+    public boolean canViewArtifact(String encodedArtifactPath) {
+        return authorities.stream().anyMatch(a -> a instanceof JobArtifactsAuthority artifacts && artifacts.allows(encodedArtifactPath));
     }
 
     @Override
