@@ -142,7 +142,7 @@ public class FileViewTest {
     private String renderIsolated(String content, Charset charset) throws Exception {
         mockResponse = new MockHttpServletResponse();
         mockRequest.setContextPath("/go");
-        when(railsAssetsService.getAssetPath("artifacts/isolated_page.js")).thenReturn("assets/page-digest.js");
+        when(railsAssetsService.getAssetPath("artifacts/isolated_html_artifact_shim.js")).thenReturn("assets/page-digest.js");
         when(mockServletContext.getMimeType(any())).thenReturn("text/html");
         when(artifactIsolation.isolate(any(), any(), any(), any())).thenReturn(ArtifactIsolation.Result.SEND_ISOLATED_PAGE);
         Files.writeString(file.toPath(), content, charset);

@@ -34,7 +34,7 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
  * browsers create one for a script at the start of the html element. Pages with neither are sent unchanged.
  */
 class IsolatedHtmlPage {
-    static final String SCRIPT = "artifacts/isolated_page.js";
+    static final String SCRIPT = "artifacts/isolated_html_artifact_shim.js";
 
     private static final Pattern HEAD = Pattern.compile("<head(\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
     private static final Pattern HTML = Pattern.compile("<html(\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
