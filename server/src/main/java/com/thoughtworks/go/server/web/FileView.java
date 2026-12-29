@@ -117,8 +117,8 @@ public class FileView implements View, ServletContextAware {
 
     private void sendIsolatedPage(File file, HttpServletRequest request, HttpServletResponse response) throws IOException {
         seContentType(response, file.getName());
-        String scriptUrl = request.getContextPath() + "/" + railsAssetsService.getAssetPath(IsolatedHtmlPage.SCRIPT);
-        IsolatedHtmlPage.send(file, scriptUrl, response);
+        String scriptUrl = request.getContextPath() + "/" + railsAssetsService.getAssetPath(IsolatedArtifactHtmlPage.SCRIPT);
+        IsolatedArtifactHtmlPage.send(file, scriptUrl, response);
     }
 
     private void handleFileWithLogging(HttpServletResponse httpServletResponse, File file) throws IOException {

@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-// Runs within HTML artifacts, before their own scripts. See IsolatedHtmlPage.
+// Runs within HTML artifacts, before their own scripts. See IsolatedArtifactHtmlPage.
 
 // Browsers do not allow isolated pages to use storage or cookies, and many reports fail to display if trying to do so
 // throws an error. Gives them storage which lasts until the page is closed.

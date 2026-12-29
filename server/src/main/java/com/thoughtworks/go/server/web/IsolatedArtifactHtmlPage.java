@@ -33,14 +33,14 @@ import static java.nio.charset.StandardCharsets.US_ASCII;
  * Adds a script to the start of the head of HTML artifacts, so that they work better when isolated. If there is no head,
  * browsers create one for a script at the start of the html element. Pages with neither are sent unchanged.
  */
-class IsolatedHtmlPage {
+class IsolatedArtifactHtmlPage {
     static final String SCRIPT = "artifacts/isolated_html_artifact_shim.js";
 
     private static final Pattern HEAD = Pattern.compile("<head(\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
     private static final Pattern HTML = Pattern.compile("<html(\\s[^>]*)?>", Pattern.CASE_INSENSITIVE);
     private static final int MAX_SCRIPT_POSITION = 8192;
 
-    private IsolatedHtmlPage() {
+    private IsolatedArtifactHtmlPage() {
     }
 
     static void send(File page, String scriptUrl, HttpServletResponse response) throws IOException {
