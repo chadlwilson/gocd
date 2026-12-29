@@ -32,7 +32,7 @@ public class IsolatedArtifactsFilterChain extends FilterChainProxy {
     @Autowired
     public IsolatedArtifactsFilterChain(BackupFilter backupFilter, IsolatedArtifactTokenFilter isolatedArtifactTokenFilter) {
         super(FilterChainBuilder.newInstance()
-            .addFilterChain(HttpMethod.GET, ArtifactIsolation.ISOLATED_PATH_PATTERN, backupFilter, allowReadingFromAnyOrigin(), isolatedArtifactTokenFilter)
+            .addFilterChain(HttpMethod.GET, ArtifactIsolation.ISOLATED_PATH_TEMPLATE_PATTERN, backupFilter, allowReadingFromAnyOrigin(), isolatedArtifactTokenFilter)
             .addFilterChain("/**", allowReadingFromAnyOrigin(), new DenyAllAccessFilter())
             .build());
     }

@@ -54,13 +54,13 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain) throws ServletException, IOException {
         String encodedPath = ENCODED_PATH_HELPER.getPathWithinApplication(request);
-        if (!PATH_MATCHER.match(ArtifactIsolation.ISOLATED_PATH_PATTERN, encodedPath)) {
+        if (!PATH_MATCHER.match(ArtifactIsolation.ISOLATED_PATH_TEMPLATE_PATTERN, encodedPath)) {
             response.sendError(HttpServletResponse.SC_FORBIDDEN);
             return;
         }
 
-        String token = PATH_MATCHER.extractUriTemplateVariables(ArtifactIsolation.ISOLATED_PATH_PATTERN, encodedPath).get("token");
-        String encodedArtifactPath = PATH_MATCHER.extractPathWithinPattern(ArtifactIsolation.ISOLATED_PATH_PATTERN, encodedPath);
+        String token = PATH_MATCHER.extractUriTemplateVariables(ArtifactIsolation.ISOLATED_PATH_TEMPLATE_PATTERN, encodedPath).get("token");
+        String encodedArtifactPath = PATH_MATCHER.extractPathWithinPattern(ArtifactIsolation.ISOLATED_PATH_TEMPLATE_PATTERN, encodedPath);
 
         Optional<GoUserPrincipal> user = tokens.findUser(token).filter(this::isEnabled).filter(u -> u.canViewArtifact(encodedArtifactPath));
         if (user.isEmpty()) {

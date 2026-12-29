@@ -45,8 +45,8 @@ import java.util.Set;
  */
 @Component
 public class ArtifactIsolation {
-    private static final String ISOLATED_PATH = "/isolated/{token}/files/";
-    public static final String ISOLATED_PATH_PATTERN = ISOLATED_PATH + "**";
+    private static final String ISOLATED_PATH_TEMPLATE = "/isolated/{token}/files/";
+    public static final String ISOLATED_PATH_TEMPLATE_PATTERN = ISOLATED_PATH_TEMPLATE + "**";
 
     /**
      * Matches users opening links or frames, as opposed to API clients or scripts, stylesheets etc being loaded by a page.
@@ -111,7 +111,7 @@ public class ArtifactIsolation {
     }
 
     private static String isolatedLocation(HttpServletRequest request, JobIdentifier job, String token) {
-        String isolatedPath = UriComponentsBuilder.fromPath(request.getContextPath() + ISOLATED_PATH).buildAndExpand(token).toUriString();
+        String isolatedPath = UriComponentsBuilder.fromPath(request.getContextPath() + ISOLATED_PATH_TEMPLATE).buildAndExpand(token).toUriString();
         String query = (String) request.getAttribute(RequestDispatcher.FORWARD_QUERY_STRING);
         return isolatedPath + job.artifactLocatorUrlSafe(request.getParameter("filePath")) + (query == null ? "" : "?" + query);
     }
