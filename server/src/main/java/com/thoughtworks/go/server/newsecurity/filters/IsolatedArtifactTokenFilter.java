@@ -20,6 +20,8 @@ import com.thoughtworks.go.server.security.IsolatedArtifactTokens;
 import com.thoughtworks.go.server.security.userdetail.GoUserPrincipal;
 import com.thoughtworks.go.server.service.UserService;
 import com.thoughtworks.go.server.web.ArtifactIsolation;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Component;
 import org.springframework.util.AntPathMatcher;
@@ -39,6 +41,7 @@ import java.util.Optional;
  */
 @Component
 public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
+    private static final Logger LOGGER = LoggerFactory.getLogger(IsolatedArtifactTokenFilter.class);
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
     private static final UrlPathHelper ENCODED_PATH_HELPER = encodedPathHelper();
 
@@ -83,6 +86,7 @@ public class IsolatedArtifactTokenFilter extends OncePerRequestFilter {
      * Users opening links are sent to the same artifact without the token, to view it as themselves after logging in if necessary
      */
     private static void handleInvalidToken(HttpServletRequest request, HttpServletResponse response, String encodedArtifactPath) throws IOException {
+        LOGGER.debug("Token is invalid, expired, or cannot be used to view artifact '{}'.", encodedArtifactPath);
         if (ArtifactIsolation.OPENED_IN_BROWSER.matches(request)) {
             String query = request.getQueryString();
             response.sendRedirect(request.getContextPath() + "/files/" + encodedArtifactPath + (query == null ? "" : "?" + query));
