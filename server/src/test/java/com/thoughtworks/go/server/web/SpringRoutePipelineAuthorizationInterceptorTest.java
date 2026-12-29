@@ -24,12 +24,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 
-import java.util.Map;
+import java.util.stream.Stream;
 
 import static com.thoughtworks.go.server.domain.Username.ANONYMOUS;
 import static com.thoughtworks.go.server.newsecurity.SessionUtilsHelper.loginAs;
@@ -117,33 +117,51 @@ public class SpringRoutePipelineAuthorizationInterceptorTest {
         assertThat(response.getStatus()).isEqualTo(403);
     }
 
-    @ParameterizedTest
-    @CsvSource({"cruise,1,true,200", "cruise,1,false,403", "cruise,2,true,403", "cruise,latest,true,403", "other,1,true,403"})
-    public void shouldOnlyAllowIsolatedArtifactsToAccessTheirOwnJobIfUserCanViewPipeline(String pipelineName, String pipelineCounter, boolean canView, int expectedStatus) throws Exception {
-        loginAs(request, "bob", new IsolatedArtifactsAuthority(new JobIdentifier("cruise", 1, "1", "dev stage", "2", "job")));
-        request.setParameter("pipelineName", pipelineName);
-        request.setParameter("pipelineCounter", pipelineCounter);
-        request.setParameter("stageName", "dev stage");
-        request.setParameter("stageCounter", "2");
-        request.setParameter("buildName", "job");
-        request.setMethod("get");
-        when(securityService.hasViewPermissionForPipeline(any(), any())).thenReturn(canView);
-
-        assertThat(permissionInterceptor.preHandle(request, response, null)).isEqualTo(expectedStatus == 200);
-        assertThat(response.getStatus()).isEqualTo(expectedStatus);
+    record RequestedJob(String pipelineName, String pipelineCounter, String stageName, String stageCounter, String buildName) {
+        void addTo(MockHttpServletRequest request) {
+            request.setParameter("pipelineName", pipelineName);
+            request.setParameter("pipelineCounter", pipelineCounter);
+            request.setParameter("stageName", stageName);
+            request.setParameter("stageCounter", stageCounter);
+            request.setParameter("buildName", buildName);
+        }
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"pipelineName", "pipelineCounter", "stageName", "stageCounter", "buildName"})
-    public void shouldNotAllowIsolatedArtifactsIfAnyPartOfJobIsMissing(String missing) throws Exception {
-        loginAs(request, "bob", new IsolatedArtifactsAuthority(new JobIdentifier("cruise", 1, "1", "dev", "2", "job")));
-        request.setParameters(Map.of("pipelineName", "cruise", "pipelineCounter", "1", "stageName", "dev", "stageCounter", "2", "buildName", "job"));
-        request.removeParameter(missing);
-        request.setMethod("get");
-        when(securityService.hasViewPermissionForPipeline(any(), any())).thenReturn(true);
+    @ValueSource(booleans = {true, false})
+    public void shouldAllowIsolatedArtifactsToAccessTheirOwnJobIfUserCanViewPipeline(boolean canViewPipeline) throws Exception {
+        assertThat(isAllowedForIsolatedArtifacts(new RequestedJob("cruise", "1", "dev stage", "2", "job"), canViewPipeline)).isEqualTo(canViewPipeline);
+    }
 
-        assertThat(permissionInterceptor.preHandle(request, response, null)).isFalse();
+    @ParameterizedTest
+    @MethodSource("otherJobs")
+    public void shouldNotAllowIsolatedArtifactsToAccessOtherJobs(RequestedJob job) throws Exception {
+        assertThat(isAllowedForIsolatedArtifacts(job, true)).isFalse();
         assertThat(response.getStatus()).isEqualTo(403);
+    }
+
+    static Stream<RequestedJob> otherJobs() {
+        return Stream.of(
+            new RequestedJob("other", "1", "dev stage", "2", "job"),
+            new RequestedJob("cruise", "2", "dev stage", "2", "job"),
+            new RequestedJob("cruise", "latest", "dev stage", "2", "job"),
+            new RequestedJob("cruise", "1", "other", "2", "job"),
+            new RequestedJob("cruise", "1", "dev stage", "1", "job"),
+            new RequestedJob("cruise", "1", "dev stage", "2", "other"),
+            new RequestedJob(null, "1", "dev stage", "2", "job"),
+            new RequestedJob("cruise", null, "dev stage", "2", "job"),
+            new RequestedJob("cruise", "1", null, "2", "job"),
+            new RequestedJob("cruise", "1", "dev stage", null, "job"),
+            new RequestedJob("cruise", "1", "dev stage", "2", null)
+        );
+    }
+
+    private boolean isAllowedForIsolatedArtifacts(RequestedJob job, boolean canViewPipeline) throws Exception {
+        loginAs(request, "bob", new IsolatedArtifactsAuthority(new JobIdentifier("cruise", 1, "1", "dev stage", "2", "job")));
+        job.addTo(request);
+        request.setMethod("get");
+        when(securityService.hasViewPermissionForPipeline(any(), any())).thenReturn(canViewPipeline);
+        return permissionInterceptor.preHandle(request, response, null);
     }
 
     private void assumeUserHasViewPermission() {
