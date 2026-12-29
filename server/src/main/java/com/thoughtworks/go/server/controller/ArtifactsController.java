@@ -298,14 +298,14 @@ public class ArtifactsController {
         long before = System.currentTimeMillis();
         ArtifactsView view;
         //Work out the job that we are trying to retrieve
-        JobIdentifier translatedId;
+        JobIdentifier jobIdentifier;
         try {
-            translatedId = restfulService.findJob(pipelineName, counterOrLabel, stageName, stageCounter, buildName);
+            jobIdentifier = restfulService.findJob(pipelineName, counterOrLabel, stageName, stageCounter, buildName);
         } catch (Exception e) {
             return buildNotFound(pipelineName, counterOrLabel, stageName, stageCounter, buildName);
         }
 
-        if (!SessionUtils.getCurrentUser().canViewArtifactsOf(translatedId)) {
+        if (!SessionUtils.getCurrentUser().canViewArtifactsOf(jobIdentifier)) {
             return jobNotAccessible();
         }
 
@@ -313,7 +313,7 @@ public class ArtifactsController {
             return FileModelAndView.forbiddenUrl(filePath);
         }
 
-        view = new LocalArtifactsView(folderViewFactory, artifactsService, translatedId, consoleService);
+        view = new LocalArtifactsView(folderViewFactory, artifactsService, jobIdentifier, consoleService);
 
         ModelAndView createdView = view.createView(filePath, sha);
         LOGGER.info("[Artifact Download] Successfully resolved '{}' for '{}/{}/{}/{}/{}'. It took: {} ms", filePath, pipelineName, counterOrLabel, stageName, stageCounter, buildName, System.currentTimeMillis() - before);
