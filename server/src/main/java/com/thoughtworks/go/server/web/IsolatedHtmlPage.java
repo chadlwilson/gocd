@@ -46,7 +46,9 @@ class IsolatedHtmlPage {
     static void send(File page, String scriptUrl, HttpServletResponse response) throws IOException {
         try (BufferedInputStream input = new BufferedInputStream(new FileInputStream(page))) {
             input.mark(MAX_SCRIPT_POSITION);
-            // Has a character for every byte, so that positions are the same regardless of the page's actual encoding
+            // Only used to find where to add the script; the page's own bytes are always sent as they are, never this string.
+            // ISO-8859-1 has exactly one character for every byte, so positions in the string are also positions in the file.
+            // Tags are the same bytes in UTF-8 and similar encodings. They are not found in UTF-16, so those pages are unchanged.
             String startOfPage = new String(input.readNBytes(MAX_SCRIPT_POSITION), ISO_8859_1);
             input.reset();
             Optional<Matcher> insertAfter = Stream.of(HEAD, HTML).map(tag -> tag.matcher(startOfPage)).filter(Matcher::find).findFirst();

@@ -125,6 +125,7 @@ public class FileViewTest {
     @ValueSource(strings = {
         "<!DOCTYPE html><html lang='en'><HEAD>",
         "<!-- a > b --><html>\n<head\nprefix='x'>",
+        "<!-- é 日本 😀 --><html><head>",
         "<head>",
         "<!DOCTYPE html PUBLIC 'x'><html lang='en'>",
     })
